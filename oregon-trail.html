@@ -1,0 +1,1749 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>The Oregon Trail</title>
+
+<style>
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    background: #080808;
+    color: #eeeecc;
+    font-family: "Courier New", monospace;
+    margin: 0;
+    text-align: center;
+}
+
+h1 {
+    color: #e6c66a;
+    font-size: 38px;
+    letter-spacing: 5px;
+}
+
+#game {
+    width: 850px;
+    max-width: 96%;
+    margin: auto;
+    border: 4px solid #777755;
+    padding: 18px;
+    background: #000000;
+}
+
+canvas {
+    width: 100%;
+    height: auto;
+    image-rendering: pixelated;
+    border: 2px solid #555544;
+}
+
+button, select, input {
+    background: #111111;
+    color: #eeeecc;
+    border: 2px solid #aaaa88;
+    padding: 10px;
+    margin: 5px;
+    font: bold 16px "Courier New", monospace;
+}
+
+button {
+    cursor: pointer;
+}
+
+button:hover {
+    background: #eeeecc;
+    color: black;
+}
+
+button:disabled {
+    opacity: .4;
+    cursor: default;
+}
+
+#screen {
+    padding: 15px;
+    line-height: 1.6;
+}
+
+#stats {
+    text-align: left;
+    white-space: pre-wrap;
+    padding: 12px;
+    color: #aadd88;
+}
+
+#log {
+    color: #ffdd77;
+    min-height: 45px;
+    padding: 10px;
+}
+
+.shopRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #444433;
+    padding: 5px;
+}
+
+.shopRow input {
+    width: 80px;
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>THE OREGON TRAIL</h1>
+
+<div id="game">
+
+<canvas id="canvas" width="640" height="300"></canvas>
+
+<div id="stats"></div>
+<div id="log"></div>
+<div id="screen"></div>
+
+</div>
+
+<button onclick="saveGame()">Save Game</button>
+<button onclick="loadGame()">Continue Saved Game</button>
+<button onclick="location.href='secret-access.html'">
+    Return to Portal
+</button>
+
+<script>
+
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+ctx.imageSmoothingEnabled = false;
+
+const screen = document.getElementById("screen");
+const stats = document.getElementById("stats");
+const log = document.getElementById("log");
+
+const SAVE = "oregonTrail1848";
+
+let state = null;
+let mode = "title";
+let frame = 0;
+
+let animals = [];
+let huntingTime = 0;
+let huntedFood = 0;
+let huntAmmo = 0;
+let huntLimit = 0;
+let lastShot = 0;
+
+let river = null;
+
+const landmarks = [
+
+    {name:"Independence, Missouri",mile:0,type:"fort"},
+    {name:"Kansas River",mile:102,type:"river",width:620,depth:4},
+    {name:"Big Blue River",mile:185,type:"river",width:230,depth:3},
+    {name:"Fort Kearny",mile:304,type:"fort"},
+    {name:"Chimney Rock",mile:554,type:"landmark"},
+    {name:"Fort Laramie",mile:640,type:"fort"},
+    {name:"Independence Rock",mile:830,type:"landmark"},
+    {name:"South Pass",mile:932,type:"landmark"},
+    {name:"Green River",mile:1057,type:"river",width:400,depth:5},
+    {name:"Fort Bridger",mile:1150,type:"fort"},
+    {name:"Soda Springs",mile:1312,type:"landmark"},
+    {name:"Fort Hall",mile:1370,type:"fort"},
+    {name:"Snake River",mile:1550,type:"river",width:900,depth:6},
+    {name:"Fort Boise",mile:1630,type:"fort"},
+    {name:"Blue Mountains",mile:1810,type:"landmark"},
+    {name:"The Dalles",mile:1930,type:"fort"},
+    {name:"Willamette Valley, Oregon",mile:2040,type:"finish"}
+
+];
+
+const prices = {
+    oxen:20,
+    food:.2,
+    clothing:10,
+    ammo:2,
+    wheels:10,
+    axles:10,
+    tongues:10
+};
+
+function rand(min,max) {
+
+    return Math.floor(
+        Math.random()*(max-min+1)
+    )+min;
+
+}
+
+function say(text) {
+
+    log.textContent = text;
+
+}
+
+function button(text,action) {
+
+    const b = document.createElement("button");
+
+    b.textContent = text;
+    b.onclick = action;
+
+    screen.appendChild(b);
+
+    return b;
+
+}
+
+function heading(text) {
+
+    screen.innerHTML = "";
+
+    const h = document.createElement("h2");
+    h.textContent = text;
+
+    screen.appendChild(h);
+
+}
+
+function paragraph(text) {
+
+    const p = document.createElement("p");
+    p.textContent = text;
+
+    screen.appendChild(p);
+
+}
+
+function alive() {
+
+    return state.party.filter(p=>p.alive);
+
+}
+
+function currentDate() {
+
+    const date = new Date(1848,3,1);
+
+    date.setDate(date.getDate()+state.days);
+
+    return date.toLocaleDateString("en-US",{
+        month:"long",
+        day:"numeric",
+        year:"numeric"
+    });
+
+}
+
+function titleScreen() {
+
+    mode = "title";
+
+    stats.textContent = "";
+
+    heading("Your journey begins in 1848.");
+
+    paragraph(
+        "Travel from Missouri to Oregon. " +
+        "Will your family survive the journey?"
+    );
+
+    button("Begin New Journey",chooseProfession);
+    button("Continue Journey",loadGame);
+
+    button("Instructions",()=>{
+
+        heading("How to Play");
+
+        paragraph(
+            "Buy supplies, travel west, hunt for food, " +
+            "cross rivers and keep your party healthy. " +
+            "Reach Oregon before your supplies run out."
+        );
+
+        button("Return",titleScreen);
+
+    });
+
+}
+
+// ============================
+// NEW JOURNEY
+// ============================
+
+function chooseProfession() {
+
+    heading("What is your profession?");
+
+    button("Banker from Boston — $1600",()=>{
+
+        newJourney("Banker",1600,1);
+
+    });
+
+    button("Carpenter from Ohio — $800",()=>{
+
+        newJourney("Carpenter",800,2);
+
+    });
+
+    button("Farmer from Illinois — $400",()=>{
+
+        newJourney("Farmer",400,3);
+
+    });
+
+}
+
+function newJourney(profession,money,multiplier) {
+
+    state = {
+
+        profession,
+        money,
+        multiplier,
+
+        miles:0,
+        days:0,
+
+        food:0,
+        oxen:0,
+        clothing:0,
+        ammo:0,
+
+        wheels:0,
+        axles:0,
+        tongues:0,
+
+        pace:"Steady",
+        rations:"Filling",
+
+        landmark:0,
+        weather:"Warm",
+
+        party:[],
+        finished:false
+
+    };
+
+    heading("Name your wagon party");
+
+    const inputs = [];
+
+    for (let i=0;i<5;i++) {
+
+        const input = document.createElement("input");
+
+        input.placeholder = "Traveler "+(i+1);
+        input.maxLength = 20;
+
+        screen.appendChild(input);
+        screen.appendChild(document.createElement("br"));
+
+        inputs.push(input);
+
+    }
+
+    button("Continue",()=>{
+
+        state.party = inputs.map((input,i)=>({
+
+            name:input.value.trim() || "Traveler "+(i+1),
+            health:100,
+            alive:true,
+            illness:null
+
+        }));
+
+        shop(true);
+
+    });
+
+}
+
+// ============================
+// GENERAL STORE
+// ============================
+
+function shop(starting=false) {
+
+    mode = "shop";
+
+    heading(
+        starting
+        ? "Matt's General Store"
+        : landmarks[state.landmark].name+" Trading Post"
+    );
+
+    paragraph("Money available: $"+state.money.toFixed(2));
+
+    const items = [
+
+        ["oxen","Oxen"],
+        ["food","Food (lbs)"],
+        ["clothing","Sets of clothing"],
+        ["ammo","Boxes of 20 bullets"],
+        ["wheels","Spare wheels"],
+        ["axles","Spare axles"],
+        ["tongues","Spare tongues"]
+
+    ];
+
+    const inputs = {};
+
+    const factor = starting ? 1 : 1.5;
+
+    for (const [key,name] of items) {
+
+        const row = document.createElement("div");
+
+        row.className = "shopRow";
+
+        const label = document.createElement("span");
+
+        label.textContent =
+            name+" — $"+(prices[key]*factor).toFixed(2);
+
+        const input = document.createElement("input");
+
+        input.type = "number";
+        input.min = 0;
+        input.max = 10000;
+        input.value = 0;
+
+        inputs[key] = input;
+
+        row.append(label,input);
+
+        screen.appendChild(row);
+
+    }
+
+    button("Purchase Supplies",()=>{
+
+        let total = 0;
+        const quantities = {};
+
+        for (const key in inputs) {
+
+            quantities[key] = Math.max(
+                0,
+                Math.min(
+                    10000,
+                    Math.floor(Number(inputs[key].value)||0)
+                )
+            );
+
+            total += quantities[key]*prices[key]*factor;
+
+        }
+
+        if (total > state.money+.0001) {
+
+            say("You do not have enough money.");
+            return;
+
+        }
+
+        state.money = Math.max(0,state.money-total);
+
+        for (const key in quantities) {
+
+            state[key] += quantities[key]*
+                (key==="ammo" ? 20 : 1);
+
+        }
+
+        say("Supplies purchased for $"+total.toFixed(2));
+
+        updateStats();
+        shop(starting);
+
+    });
+
+    button(starting ? "Begin Journey" : "Leave Store",()=>{
+
+        if (starting && state.oxen<2) {
+
+            say("You need at least two oxen.");
+            return;
+
+        }
+
+        if (starting && state.food<=0) {
+
+            say("You need food for your journey.");
+            return;
+
+        }
+
+        travelMenu();
+
+    });
+
+    updateStats();
+
+}
+
+// ============================
+// STATUS
+// ============================
+
+function updateStats() {
+
+    if (!state || mode==="title") return;
+
+    const survivors = alive();
+
+    const health = survivors.length
+        ? survivors.reduce((n,p)=>n+p.health,0)/survivors.length
+        : 0;
+
+    const condition = health>80 ? "Good"
+        : health>55 ? "Fair"
+        : health>25 ? "Poor"
+        : "Very Poor";
+
+    stats.textContent =
+
+        "Date: "+currentDate()+"\n"+
+        "Weather: "+state.weather+"\n"+
+        "Health: "+condition+"\n"+
+        "Food: "+Math.floor(state.food)+" pounds\n"+
+        "Money: $"+state.money.toFixed(2)+"\n"+
+        "Oxen: "+state.oxen+
+        "    Bullets: "+state.ammo+"\n"+
+        "Miles traveled: "+state.miles+" / 2040\n"+
+        "Party members alive: "+survivors.length+" / 5";
+
+}
+
+// ============================
+// TRAIL MENU
+// ============================
+
+function travelMenu() {
+
+    if (state.finished) {
+
+        finish(alive().length>0);
+        return;
+
+    }
+
+    mode = "trail";
+
+    heading("The Oregon Trail");
+
+    const next = landmarks[state.landmark+1];
+
+    if (next) {
+
+        paragraph(
+            "Next landmark: "+next.name+
+            " ("+(next.mile-state.miles)+" miles)"
+        );
+
+    }
+
+    paragraph(
+        "Pace: "+state.pace+
+        " | Rations: "+state.rations
+    );
+
+    button("Continue on Trail",travel);
+    button("Check Supplies",supplies);
+    button("Check Party Health",partyHealth);
+    button("Change Pace",changePace);
+    button("Change Rations",changeRations);
+    button("Rest",restMenu);
+    button("Hunt for Food",startHunt);
+    button("Trade",tradeMenu);
+    button("Look at Map",showMap);
+
+    if (
+        landmarks[state.landmark].type==="fort" &&
+        state.miles===landmarks[state.landmark].mile
+    ) {
+
+        button("Visit General Store",()=>shop(false));
+
+    }
+
+    updateStats();
+
+}
+
+function supplies() {
+
+    heading("Your Supplies");
+
+    for (const key of Object.keys(prices)) {
+
+        paragraph(key+": "+Math.floor(state[key]));
+
+    }
+
+    button("Return",travelMenu);
+
+}
+
+function partyHealth() {
+
+    heading("Wagon Party");
+
+    for (const p of state.party) {
+
+        paragraph(
+
+            p.name+" — "+
+
+            (p.alive
+                ? Math.floor(p.health)+" HP"+
+                  (p.illness ? " — "+p.illness : "")
+                : "Deceased")
+
+        );
+
+    }
+
+    button("Return",travelMenu);
+
+}
+
+function changePace() {
+
+    heading("Choose Your Pace");
+
+    for (const pace of ["Steady","Strenuous","Grueling"]) {
+
+        button(pace,()=>{
+
+            state.pace = pace;
+            travelMenu();
+
+        });
+
+    }
+
+}
+
+function changeRations() {
+
+    heading("Choose Food Rations");
+
+    for (const ration of ["Filling","Meager","Bare Bones"]) {
+
+        button(ration,()=>{
+
+            state.rations = ration;
+            travelMenu();
+
+        });
+
+    }
+
+}
+
+function showMap() {
+
+    heading("Map of the Oregon Trail");
+
+    for (const place of landmarks) {
+
+        paragraph(
+            (state.miles>=place.mile ? "[X] " : "[ ] ")+
+            place.name+" — "+place.mile+" miles"
+        );
+
+    }
+
+    button("Return",travelMenu);
+
+}
+
+// ============================
+// HEALTH AND TIME
+// ============================
+
+function advanceDay(resting=false) {
+
+    state.days++;
+
+    const month = new Date(
+        1848,3,1+state.days
+    ).getMonth();
+
+    const weather = month>=10 || month<=2
+        ? ["Cold","Snow","Freezing"]
+        : ["Warm","Hot","Rainy","Cool"];
+
+    state.weather = weather[rand(0,weather.length-1)];
+
+    const ration = state.rations==="Filling" ? 3
+        : state.rations==="Meager" ? 2 : 1;
+
+    const needed = alive().length*ration;
+
+    const hungry = state.food<needed;
+
+    state.food = Math.max(0,state.food-needed);
+
+    for (const p of alive()) {
+
+        if (hungry) {
+
+            p.health -= 7;
+
+        } else if (resting) {
+
+            p.health += 6;
+
+        } else {
+
+            if (state.pace==="Grueling") p.health-=2;
+            if (state.pace==="Strenuous") p.health-=.7;
+
+            if (state.rations==="Bare Bones") p.health-=2;
+            if (state.rations==="Meager") p.health-=.5;
+
+        }
+
+        if (p.illness) {
+
+            p.health -= resting ? 1 : 4;
+
+            if (resting && Math.random()<.35) {
+
+                p.illness = null;
+
+            } else if (Math.random()<.05) {
+
+                p.illness = null;
+
+            }
+
+        }
+
+        if (
+            ["Snow","Freezing"].includes(state.weather) &&
+            state.clothing<alive().length
+        ) {
+
+            p.health -= 5;
+
+        }
+
+        p.health = Math.min(100,p.health);
+
+        if (p.health<=0) {
+
+            p.health=0;
+            p.alive=false;
+
+            let cause = p.illness || (
+    hungry ? "starvation" :
+    ["Snow","Freezing"].includes(state.weather) &&
+    state.clothing < alive().length + 1
+        ? "exposure to cold"
+        : "exhaustion"
+);
+
+p.causeOfDeath = cause;
+
+alert(p.name + " has died of " + cause + ".");
+say(p.name + " has died of " + cause + ".");
+
+        }
+
+    }
+
+    if (alive().length===0 || state.days>365) {
+
+        finish(false);
+        return false;
+
+    }
+
+    return true;
+
+}
+
+// ============================
+// RANDOM EVENTS
+// ============================
+
+function randomEvent() {
+
+    if (Math.random()>.18) return;
+
+    const event = rand(0,7);
+
+    if (event===0) {
+
+        const party = alive();
+        const p = party[rand(0,party.length-1)];
+
+        const diseases = [
+            "Dysentery",
+            "Cholera",
+            "Typhoid",
+            "Measles",
+            "Fever"
+        ];
+
+        p.illness = diseases[rand(0,diseases.length-1)];
+
+        say(p.name+" has "+p.illness+".");
+
+    }
+
+    if (event===1) {
+
+        const part = ["wheels","axles","tongues"][rand(0,2)];
+
+        if (state[part]>0) {
+
+            state[part]--;
+
+            say("A wagon part broke. You used a spare.");
+
+        } else {
+
+            say("A wagon part broke. Repairs cost time.");
+
+            for (let i=0;i<3;i++) {
+
+                if (!advanceDay(true)) return;
+
+            }
+
+        }
+
+    }
+
+    if (event===2) {
+
+        const loss = Math.min(state.food,rand(10,60));
+
+        state.food -= loss;
+
+        say("Spoiled food! Lost "+loss+" pounds.");
+
+    }
+
+    if (event===3) {
+
+        state.oxen = Math.max(0,state.oxen-1);
+
+        say("One of your oxen has died.");
+
+    }
+
+    if (event===4) {
+
+        state.food += 20;
+
+        say("You found wild fruit.");
+
+    }
+
+    if (event===5) {
+
+        say("Heavy rain delays your journey.");
+
+        advanceDay(true);
+
+    }
+
+    if (event===6) {
+
+        const party = alive();
+        const p = party[rand(0,party.length-1)];
+
+        p.health -= 15;
+
+        say(p.name+" was injured.");
+
+    }
+
+    if (event===7) {
+
+        state.food += 15;
+
+        say("Another wagon party shared food with you.");
+
+    }
+
+}
+
+// ============================
+// TRAVEL
+// ============================
+
+function travel() {
+
+    if (state.finished) return;
+
+    if (state.oxen===0) {
+
+        say("You have no oxen! Try trading for more.");
+        return;
+
+    }
+
+    say("");
+
+    const next = landmarks[state.landmark+1];
+
+    if (!next) {
+
+        finish(true);
+        return;
+
+    }
+
+    for (let i=0;i<5;i++) {
+
+        if (!advanceDay()) return;
+
+        let miles = state.pace==="Steady" ? 14
+            : state.pace==="Strenuous" ? 19 : 24;
+
+        miles = Math.floor(
+            miles*Math.min(1,state.oxen/4)
+        );
+
+        if (state.weather==="Rainy") miles-=3;
+        if (state.weather==="Snow") miles-=5;
+
+        state.miles = Math.min(
+            next.mile,
+            state.miles+Math.max(1,miles)
+        );
+
+        randomEvent();
+
+        if (state.finished) return;
+
+        if (state.miles>=next.mile) {
+
+            state.landmark++;
+
+            arrive(next);
+            updateStats();
+
+            return;
+
+        }
+
+    }
+
+    travelMenu();
+    saveGame(false);
+
+}
+
+function arrive(place) {
+
+    mode = place.type;
+
+    if (place.type==="finish") {
+
+        finish(true);
+        return;
+
+    }
+
+    if (place.type==="river") {
+
+        river = place;
+        riverMenu();
+
+        return;
+
+    }
+
+    heading("You have reached "+place.name);
+
+    paragraph("Miles traveled: "+state.miles);
+
+    if (place.type==="fort") {
+
+        button("Visit Trading Post",()=>shop(false));
+
+    }
+
+    button("Continue",travelMenu);
+
+    say("You have arrived at a landmark.");
+
+}
+
+// ============================
+// RESTING
+// ============================
+
+function restMenu() {
+
+    heading("How many days would you like to rest?");
+
+    for (const days of [1,3,5,7]) {
+
+        button(days+" days",()=>{
+
+            for (let i=0;i<days;i++) {
+
+                if (!advanceDay(true)) return;
+
+            }
+
+            say("Your party rested for "+days+" days.");
+
+            travelMenu();
+
+        });
+
+    }
+
+    button("Cancel",travelMenu);
+
+}
+
+// ============================
+// RIVER CROSSINGS
+// ============================
+
+function riverMenu() {
+
+    mode = "river";
+
+    heading(river.name);
+
+    paragraph("Width: "+river.width+" feet");
+    paragraph("Depth: "+river.depth+" feet");
+
+    button("Ford the River",()=>crossRiver("ford"));
+
+    button(
+        "Caulk Wagon and Float",
+        ()=>crossRiver("float")
+    );
+
+    button("Take Ferry — $5",()=>crossRiver("ferry"));
+
+    button("Wait One Day",()=>{
+
+        if (!advanceDay(true)) return;
+
+        river.depth = Math.max(
+            1,
+            river.depth+rand(-1,1)
+        );
+
+        riverMenu();
+
+    });
+
+}
+
+function crossRiver(method) {
+
+    if (method==="ferry") {
+
+        if (state.money<5) {
+
+            say("You cannot afford the ferry.");
+            return;
+
+        }
+
+        state.money-=5;
+
+    }
+
+    let risk = 0;
+
+    if (method==="ford") risk = river.depth*.12;
+    if (method==="float") risk = river.depth*.045;
+
+    if (Math.random()<risk) {
+
+        const lostFood = Math.min(state.food,rand(20,100));
+
+        state.food -= lostFood;
+
+        state.ammo = Math.max(0,state.ammo-rand(5,20));
+
+        say(
+            "Your wagon tipped over! Lost "+
+            lostFood+" pounds of food."
+        );
+
+        if (Math.random()<.2 && alive().length>1) {
+
+            const party = alive();
+            const p = party[rand(0,party.length-1)];
+
+            p.alive=false;
+            p.health=0;
+
+            say(p.name+" drowned during the crossing.");
+
+        }
+
+    } else {
+
+        say("You crossed the river safely.");
+
+    }
+
+    river=null;
+
+    if (!advanceDay()) return;
+
+    travelMenu();
+
+}
+
+// ============================
+// TRADING
+// ============================
+
+function tradeMenu() {
+
+    heading("Trade with another wagon");
+
+    button("Buy 50 pounds of food — $15",()=>{
+
+        if (state.money<15) {
+
+            say("Not enough money.");
+            return;
+
+        }
+
+        state.money-=15;
+        state.food+=50;
+
+        updateStats();
+
+        say("Trade successful.");
+
+    });
+
+    button("Buy one ox — $35",()=>{
+
+        if (state.money<35) {
+
+            say("Not enough money.");
+            return;
+
+        }
+
+        state.money-=35;
+        state.oxen++;
+
+        updateStats();
+
+        say("Trade successful.");
+
+    });
+
+    button("Trade 20 bullets for 30 food",()=>{
+
+        if (state.ammo<20) {
+
+            say("Not enough ammunition.");
+            return;
+
+        }
+
+        state.ammo-=20;
+        state.food+=30;
+
+        updateStats();
+
+        say("Trade successful.");
+
+    });
+
+    button("Sell clothing for $8",()=>{
+
+        if (state.clothing<1) {
+
+            say("You have no clothing to trade.");
+            return;
+
+        }
+
+        state.clothing--;
+        state.money+=8;
+
+        updateStats();
+
+    });
+
+    button("Return",travelMenu);
+
+}
+
+// ============================
+// HUNTING MINIGAME
+// ============================
+
+function startHunt() {
+
+    if (state.ammo<=0) {
+
+        say("You have no ammunition.");
+        return;
+
+    }
+
+    mode = "hunt";
+
+    huntingTime = 30*60;
+    huntedFood = 0;
+    huntAmmo = state.ammo;
+    huntLimit = 100;
+
+    animals=[];
+
+    heading("Hunting");
+
+    paragraph(
+        "Click animals to shoot. " +
+        "You can carry 100 pounds of meat."
+    );
+
+    button("Finish Hunting",endHunt);
+
+    say("Hunt for food!");
+
+}
+
+function spawnAnimal() {
+
+    const type = rand(0,2);
+
+    const direction = Math.random()<.5 ? 1 : -1;
+
+    animals.push({
+
+        x:direction===1 ? -50 : 690,
+        y:rand(110,260),
+
+        type,
+
+        width:type===0 ? 46 : type===1 ? 30 : 18,
+        height:type===0 ? 28 : type===1 ? 25 : 12,
+
+        speed:(type===0 ? 1.3 : type===1 ? 2.3 : 3.5)
+            *direction,
+
+        food:type===0 ? 100 : type===1 ? 50 : 10
+
+    });
+
+}
+
+canvas.addEventListener("pointerdown",e=>{
+
+    if (mode!=="hunt" || state.ammo<=0) return;
+
+    const bounds = canvas.getBoundingClientRect();
+
+    const x=(e.clientX-bounds.left)*640/bounds.width;
+    const y=(e.clientY-bounds.top)*300/bounds.height;
+
+    state.ammo--;
+    lastShot=8;
+
+    for (let i=animals.length-1;i>=0;i--) {
+
+        const a=animals[i];
+
+        if (
+            Math.abs(x-a.x)<a.width/2+5 &&
+            Math.abs(y-a.y)<a.height/2+5
+        ) {
+
+            huntedFood+=a.food;
+
+            animals.splice(i,1);
+
+            say("You hunted "+a.food+" pounds of meat.");
+
+            break;
+
+        }
+
+    }
+
+    updateStats();
+
+});
+
+function updateHunt() {
+
+    huntingTime--;
+
+    if (frame%70===0 && animals.length<8) {
+
+        spawnAnimal();
+
+    }
+
+    for (const a of animals) {
+
+        a.x+=a.speed;
+
+    }
+
+    animals=animals.filter(a=>a.x>-100 && a.x<740);
+
+    if (lastShot>0) lastShot--;
+
+    if (huntingTime<=0 || state.ammo<=0) {
+
+        endHunt();
+
+    }
+
+}
+
+function endHunt() {
+
+    if (mode!=="hunt") return;
+
+    mode="trail";
+
+    const food=Math.min(huntLimit,huntedFood);
+
+    state.food+=food;
+
+    say(
+        "You brought back "+food+
+        " pounds of meat and used "+
+        (huntAmmo-state.ammo)+" bullets."
+    );
+
+    if (!advanceDay()) return;
+
+    travelMenu();
+
+}
+
+// ============================
+// PIXEL ART
+// ============================
+
+function rect(x,y,w,h,color) {
+
+    ctx.fillStyle=color;
+
+    ctx.fillRect(
+        Math.floor(x),
+        Math.floor(y),
+        w,h
+    );
+
+}
+
+function mountain(x,y,size,color) {
+
+    ctx.fillStyle=color;
+
+    ctx.beginPath();
+    ctx.moveTo(x-size,y);
+    ctx.lineTo(x,y-size);
+    ctx.lineTo(x+size,y);
+    ctx.closePath();
+    ctx.fill();
+
+}
+
+function tree(x,y) {
+
+    rect(x-3,y-30,6,30,"#654321");
+
+    mountain(x,y-15,22,"#225522");
+    mountain(x,y-30,18,"#337733");
+
+}
+
+function wheel(x,y) {
+
+    rect(x-10,y-10,20,20,"#553311");
+    rect(x-7,y-7,14,14,"#111111");
+
+    rect(x-2,y-9,4,18,"#997744");
+    rect(x-9,y-2,18,4,"#997744");
+
+    rect(x-3,y-3,6,6,"#ccaa66");
+
+}
+
+function drawWagon(x,y) {
+
+    // Canvas cover
+
+    rect(x-40,y-62,80,42,"#eeeecc");
+    rect(x-32,y-70,64,8,"#eeeecc");
+    rect(x-44,y-54,88,34,"#ccccaa");
+
+    rect(x-25,y-65,4,45,"#aaaa88");
+    rect(x+20,y-65,4,45,"#aaaa88");
+
+    // Wooden wagon
+
+    rect(x-45,y-25,90,22,"#886633");
+    rect(x-45,y-20,90,4,"#bb9955");
+    rect(x-45,y-10,90,3,"#553311");
+
+    wheel(x-29,y);
+    wheel(x+29,y);
+
+    // Harness
+
+    rect(x+45,y-15,50,4,"#775533");
+
+    // Oxen
+
+    for (let i=0;i<2;i++) {
+
+        const ox=x+85+i*38;
+
+        rect(ox,y-30,34,22,"#775533");
+        rect(ox+28,y-34,14,16,"#996644");
+
+        const step=Math.floor(frame/10)%2*4;
+
+        rect(ox+3,y-9,6,12+step,"#553311");
+        rect(ox+24,y-9,6,16-step,"#553311");
+
+        rect(ox+30,y-40,4,8,"#eeeecc");
+        rect(ox+40,y-40,4,8,"#eeeecc");
+
+        rect(ox+37,y-29,3,3,"#111111");
+
+    }
+
+}
+
+function drawLandscape() {
+
+    rect(0,0,640,300,"#77aacc");
+
+    rect(0,140,640,160,"#889944");
+
+    mountain(80,150,100,"#667766");
+    mountain(230,150,130,"#778877");
+    mountain(420,150,100,"#667766");
+    mountain(580,150,125,"#778877");
+
+    rect(0,210,640,90,"#bb9966");
+
+    for (let i=0;i<20;i++) {
+
+        const x=(i*73-frame*.4%73+640)%640;
+
+        rect(x,230+i%3*20,12,3,"#997744");
+
+    }
+
+    tree(40,195);
+    tree(590,200);
+
+    if (mode==="river") {
+
+        rect(0,170,640,130,"#336699");
+
+        for (let i=0;i<25;i++) {
+
+            rect(
+                (i*53+frame*.8)%640,
+                180+i%5*22,
+                30,3,"#88bbdd"
+            );
+
+        }
+
+        drawWagon(100,180);
+
+    } else {
+
+        drawWagon(220,230);
+
+    }
+
+    if (mode==="title") {
+
+        rect(0,0,640,90,"#000000");
+
+        ctx.fillStyle="#eeeecc";
+        ctx.textAlign="center";
+        ctx.font="bold 30px monospace";
+
+        ctx.fillText("THE OREGON TRAIL",320,40);
+
+        ctx.font="16px monospace";
+
+        ctx.fillText("INDEPENDENCE TO OREGON",320,70);
+
+    }
+
+}
+
+function drawHunt() {
+
+    rect(0,0,640,300,"#557733");
+
+    for (let i=0;i<8;i++) {
+
+        tree(i*91%640,80+i%3*60);
+
+    }
+
+    for (const a of animals) {
+
+        const color=a.type===0
+            ? "#443322"
+            : a.type===1 ? "#aa7744" : "#aaaa99";
+
+        rect(
+            a.x-a.width/2,
+            a.y-a.height/2,
+            a.width,a.height,color
+        );
+
+        const direction=Math.sign(a.speed);
+
+        rect(
+            a.x+direction*a.width/2-5,
+            a.y-a.height/2-5,
+            12,12,color
+        );
+
+        rect(a.x-a.width/3,a.y+5,5,14,"#443322");
+        rect(a.x+a.width/3,a.y+5,5,14,"#443322");
+
+        if (a.type===0) {
+
+            rect(
+                a.x+direction*a.width/2,
+                a.y-20,4,8,"#eeeecc"
+            );
+
+        }
+
+    }
+
+    rect(0,0,640,38,"#000000");
+
+    ctx.font="bold 15px monospace";
+    ctx.textAlign="left";
+    ctx.fillStyle="#eeeecc";
+
+    ctx.fillText(
+        "TIME: "+Math.ceil(huntingTime/60)+
+        "  AMMO: "+state.ammo+
+        "  MEAT: "+huntedFood+" lbs",
+        12,25
+    );
+
+    if (lastShot>0) {
+
+        ctx.strokeStyle="#eeeecc";
+        ctx.lineWidth=2;
+
+        ctx.strokeRect(1,1,638,298);
+
+    }
+
+}
+
+// ============================
+// VICTORY AND DEFEAT
+// ============================
+
+function finish(won) {
+
+    state.finished=true;
+
+    mode=won ? "victory" : "defeat";
+
+    heading(
+        won
+        ? "YOU HAVE REACHED OREGON!"
+        : "YOUR JOURNEY HAS ENDED"
+    );
+
+    const score=won ? Math.floor((
+
+        alive().length*100+
+        state.oxen*4+
+        state.food*.1+
+        state.money*.5+
+        state.clothing*2
+
+    )*state.multiplier) : 0;
+
+    paragraph("Surviving travelers: "+alive().length);
+    paragraph("Miles traveled: "+state.miles);
+    paragraph("Days traveled: "+state.days);
+    paragraph("Final score: "+score);
+
+    if (won) {
+
+        try {
+
+            const high=Number(
+                localStorage.getItem("oregonHighScore")
+            )||0;
+
+            localStorage.setItem(
+                "oregonHighScore",
+                Math.max(high,score)
+            );
+
+        } catch {}
+
+        say("Congratulations! You survived the Oregon Trail.");
+
+    } else {
+
+        say("The trail was unforgiving.");
+
+    }
+
+    button("Play Again",titleScreen);
+
+    button("Return to Portal",()=>{
+
+        location.href="secret-access.html";
+
+    });
+
+    updateStats();
+    saveGame(false);
+
+}
+
+// ============================
+// SAVE AND LOAD
+// ============================
+
+function saveGame(showMessage=true) {
+
+    if (!state) return;
+
+    try {
+
+        localStorage.setItem(SAVE,JSON.stringify({
+
+            state,
+            river:mode==="river" ? river : null
+
+        }));
+
+        if (showMessage) say("Journey saved.");
+
+    } catch {
+
+        if (showMessage) say("Unable to save game.");
+
+    }
+
+}
+
+function loadGame() {
+
+    try {
+
+        const saved=JSON.parse(localStorage.getItem(SAVE));
+
+        if (!saved || !saved.state) {
+
+            say("No saved journey found.");
+            return;
+
+        }
+
+        state=saved.state;
+
+        if (saved.river && !state.finished) {
+
+            river=saved.river;
+
+            riverMenu();
+
+        } else {
+
+            travelMenu();
+
+        }
+
+        updateStats();
+
+        say("Saved journey loaded.");
+
+    } catch {
+
+        say("Unable to load saved journey.");
+
+    }
+
+}
+
+// ============================
+// GAME LOOP
+// ============================
+
+let previous=performance.now();
+let accumulator=0;
+
+function loop(now) {
+
+    accumulator+=Math.min(now-previous,100);
+    previous=now;
+
+    while (accumulator>=1000/60) {
+
+        frame++;
+
+        if (mode==="hunt") updateHunt();
+
+        accumulator-=1000/60;
+
+    }
+
+    if (mode==="hunt") {
+
+        drawHunt();
+
+    } else {
+
+        drawLandscape();
+
+    }
+
+    requestAnimationFrame(loop);
+
+}
+
+titleScreen();
+
+requestAnimationFrame(loop);
+
+</script>
+</body>
+</html>

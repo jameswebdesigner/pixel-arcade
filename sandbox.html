@@ -1,0 +1,1457 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Pixelverse Sandbox</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #10101c;
+    color: white;
+    font-family: monospace;
+    text-align: center;
+}
+
+h1 {
+    color: #c5b5ff;
+}
+
+#layout {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+canvas {
+    background: black;
+    border: 3px solid #7766aa;
+    max-width: 95vw;
+    height: auto;
+    cursor: crosshair;
+}
+
+#menu {
+    width: 250px;
+    background: #201b30;
+    border: 2px solid #7766aa;
+    border-radius: 12px;
+    padding: 15px;
+    text-align: left;
+}
+
+label {
+    display: block;
+    margin-top: 12px;
+}
+
+select, input, button {
+    font: 14px monospace;
+    color: white;
+    background: #352b4c;
+    border: 1px solid #8877bb;
+    border-radius: 5px;
+    padding: 8px;
+}
+
+select, input[type="number"] {
+    width: 100%;
+    margin-top: 5px;
+}
+
+button {
+    cursor: pointer;
+    margin-top: 8px;
+}
+
+#menu button {
+    width: 100%;
+}
+
+button:hover {
+    background: #554477;
+}
+
+#controls {
+    padding: 15px;
+    color: #c5b5ff;
+}
+</style>
+</head>
+
+<body>
+
+<h1>PIXELVERSE SANDBOX</h1>
+
+<div id="layout">
+
+<canvas id="game" width="960" height="576"></canvas>
+
+<div id="menu">
+
+<h2>Developer Menu</h2>
+
+<label>World</label>
+
+<select id="world">
+    <option>Lava</option>
+    <option>Forest Q</option>
+    <option selected>Galaxy</option>
+    <option>Ice Planet</option>
+    <option>Junk Yard</option>
+    <option>Forest</option>
+</select>
+
+<label>Character</label>
+
+<select id="character"></select>
+
+<label>Spawn Enemy</label>
+
+<select id="enemy"></select>
+
+<button id="spawn">Spawn at Mouse</button>
+<button id="spawnFive">Spawn 5 Enemies</button>
+<button id="clear">Clear Enemies</button>
+
+<label>Maximum Health</label>
+<input id="health" type="number" value="1000" min="1">
+
+<label>Damage</label>
+<input id="damage" type="number" value="25" min="1">
+
+<label>Speed</label>
+<input id="speed" type="number" value="5" min="1" max="30">
+
+<label>Cooldown Multiplier</label>
+<input id="cooldown" type="number" value="1" min="0" max="10" step="0.1">
+
+<label>
+    <input id="god" type="checkbox" checked>
+    God Mode
+</label>
+
+<label>
+    <input id="freeze" type="checkbox">
+    Freeze Enemies
+</label>
+
+<label>
+    <input id="hazards" type="checkbox" checked>
+    World Hazards
+</label>
+
+<button id="heal">Full Heal</button>
+<button id="reset">Reset Sandbox</button>
+
+<button onclick="location.href='secret-access.html'">
+    Return to Portal
+</button>
+
+</div>
+</div>
+
+<div id="controls">
+    WASD: Move |
+    Mouse: Attack |
+    SPACE: Special |
+    E: Ultimate |
+    SHIFT: Dodge |
+    F: Spawn Enemy
+</div>
+
+<script>
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const W = canvas.width;
+const H = canvas.height;
+const TOP = 80;
+
+const $ = id => document.getElementById(id);
+
+const characters = {
+    "Captain Pixel": {color:"#33aaff", hp:100},
+    "Roman": {color:"#dddddd", hp:150},
+    "Blob": {color:"#44cccc", hp:100},
+    "Green Borp": {color:"#69d447", hp:100},
+    "Purple Borp": {color:"#a85be3", hp:125},
+    "Golden Borp": {color:"#ffd43b", hp:150},
+    "Red Borp": {color:"#ed3838", hp:175},
+    "Blue Borp": {color:"#249dff", hp:200},
+    "??????": {color:"#ffffff", hp:300},
+    "Voip": {color:"#000000", hp:1000},
+    "The Creator": {color:"#b5a3ff", hp:500},
+    "The Programmer": {color:"#33eeff", hp:750},
+    "The Destroyer": {color:"#ff4455", hp:1000},
+    "The Administrator": {color:"#ffffff", hp:1500},
+    "Dark Borp": {color:"#383040", hp:350},
+    "Ghost Borp": {color:"#c5cce2", hp:500},
+    "Glitch Borp": {color:"#ac25ff", hp:750},
+    "Void Borp": {color:"#210d2b", hp:1000},
+    "Snip": {color:"#88cc44", hp:40},
+    "Zorp": {color:"#55ee88", hp:50},
+    "Corp": {color:"#bb77ee", hp:50},
+    "Slip": {color:"#88ddff", hp:50},
+    "The Sun": {color:"#ffbb22", hp:1000},
+    "Dungeon King": {color:"#cc9944", hp:600}
+};
+
+for (const name of Object.keys(characters)) {
+
+    $("character").add(new Option(name,name));
+    $("enemy").add(new Option(name,name));
+
+}
+
+$("character").value = "Voip";
+$("enemy").value = "Dark Borp";
+
+const player = {
+    x: W/2,
+    y: H/2,
+    vx: 0,
+    vy: 0,
+    hp: 1000,
+    name: "Voip",
+    flash: 0
+};
+
+let enemies = [];
+let bullets = [];
+let particles = [];
+let waves = [];
+let beams = [];
+let decorations = [];
+let blackHole = null;
+
+let frame = 0;
+let attackCD = 0;
+let specialCD = 0;
+let ultimateCD = 0;
+let dodgeCD = 0;
+let dodgeTimer = 0;
+let kills = 0;
+
+let mouseX = 750;
+let mouseY = 300;
+let firing = false;
+
+const keys = {};
+
+const worlds = {
+
+    "Lava": {
+        ground:"#352021",
+        tile:"#45292a",
+        accent:"#ff5522"
+    },
+
+    "Forest Q": {
+        ground:"#123b35",
+        tile:"#19483e",
+        accent:"#77ffbb"
+    },
+
+    "Galaxy": {
+        ground:"#100d25",
+        tile:"#19132f",
+        accent:"#bbaaff"
+    },
+
+    "Ice Planet": {
+        ground:"#83b9d8",
+        tile:"#a6d5ed",
+        accent:"#ffffff"
+    },
+
+    "Junk Yard": {
+        ground:"#50433b",
+        tile:"#625047",
+        accent:"#bb8855"
+    },
+
+    "Forest": {
+        ground:"#39763b",
+        tile:"#448944",
+        accent:"#aadd55"
+    }
+
+};
+
+const background = document.createElement("canvas");
+background.width = W;
+background.height = H;
+
+const bg = background.getContext("2d");
+
+function number(id,fallback) {
+
+    const n = Number($(id).value);
+
+    return Number.isFinite(n)
+        ? Math.max(id === "cooldown" ? 0 : 1,n)
+        : fallback;
+
+}
+
+function distance(a,b) {
+
+    return Math.hypot(a.x-b.x,a.y-b.y);
+
+}
+
+function clamp(c) {
+
+    c.x = Math.max(25,Math.min(W-25,c.x));
+    c.y = Math.max(TOP+25,Math.min(H-25,c.y));
+
+}
+
+function circle(x,y,r,color) {
+
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fill();
+
+}
+
+function ring(x,y,r,color,width=2) {
+
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.stroke();
+
+}
+
+function rect(x,y,w,h,color) {
+
+    ctx.fillStyle = color;
+    ctx.fillRect(x,y,w,h);
+
+}
+
+function burst(x,y,color,count=15) {
+
+    for (let i=0;i<count;i++) {
+
+        if (particles.length >= 300) break;
+
+        particles.push({
+            x,y,color,
+            vx:(Math.random()-.5)*8,
+            vy:(Math.random()-.5)*8,
+            life:30
+        });
+
+    }
+
+}
+
+// =============================
+// WORLD GENERATION
+// =============================
+
+function buildWorld() {
+
+    const name = $("world").value;
+    const w = worlds[name];
+
+    decorations = [];
+
+    bg.fillStyle = w.ground;
+    bg.fillRect(0,0,W,H);
+
+    for (let y=TOP;y<H;y+=48) {
+
+        for (let x=0;x<W;x+=48) {
+
+            if ((x/48+(y-TOP)/48)%2) {
+
+                bg.fillStyle = w.tile;
+                bg.fillRect(x,y,48,48);
+
+            }
+
+        }
+
+    }
+
+    for (let i=0;i<65;i++) {
+
+        const x = 30+Math.random()*(W-60);
+        const y = TOP+30+Math.random()*(H-TOP-60);
+
+        if (name === "Galaxy") {
+
+            bg.fillStyle = w.accent;
+
+            const size = Math.random()*3+1;
+
+            bg.fillRect(x,y,size,size);
+
+        }
+
+        if (name === "Forest" || name === "Forest Q") {
+
+            if (i < 20) {
+
+                bg.fillStyle = "#65452e";
+                bg.fillRect(x-5,y,10,24);
+
+                bg.fillStyle = name === "Forest"
+                    ? "#205b27"
+                    : "#174c44";
+
+                bg.beginPath();
+                bg.arc(x,y,22,0,Math.PI*2);
+                bg.fill();
+
+            } else {
+
+                bg.fillStyle = i%2
+                    ? "#ffee88"
+                    : "#ff99cc";
+
+                bg.fillRect(x,y,5,5);
+
+            }
+
+        }
+
+        if (name === "Lava" && i<9) {
+
+            const r = 30+Math.random()*30;
+
+            decorations.push({x,y,r});
+
+            bg.fillStyle = "#ff4411";
+            bg.beginPath();
+            bg.arc(x,y,r,0,Math.PI*2);
+            bg.fill();
+
+            bg.fillStyle = "#ffbb22";
+            bg.beginPath();
+            bg.arc(x,y,r*.65,0,Math.PI*2);
+            bg.fill();
+
+        }
+
+        if (name === "Ice Planet" && i<12) {
+
+            bg.fillStyle = "#d6f6ff";
+            bg.beginPath();
+            bg.ellipse(x,y,40,20,0,0,Math.PI*2);
+            bg.fill();
+
+        }
+
+        if (name === "Junk Yard" && i<25) {
+
+            bg.save();
+            bg.translate(x,y);
+            bg.rotate(Math.random()*Math.PI);
+
+            bg.fillStyle = "#777777";
+            bg.fillRect(-16,-10,32,20);
+
+            bg.fillStyle = "#aa6633";
+            bg.fillRect(-10,-6,20,12);
+
+            bg.restore();
+
+        }
+
+    }
+
+}
+
+$("world").onchange = buildWorld;
+
+buildWorld();
+
+// =============================
+// DEVELOPER MENU
+// =============================
+
+$("character").onchange = () => {
+
+    player.name = $("character").value;
+
+    $("health").value = characters[player.name].hp;
+
+    player.hp = number("health",1000);
+
+    attackCD = 0;
+    specialCD = 0;
+    ultimateCD = 0;
+
+    burst(player.x,player.y,"#ffffff",50);
+
+};
+
+$("health").onchange = () => {
+
+    player.hp = number("health",1000);
+
+};
+
+$("heal").onclick = () => {
+
+    player.hp = number("health",1000);
+
+};
+
+function spawnEnemy(x,y) {
+
+    if (enemies.length >= 100) return;
+
+    const name = $("enemy").value;
+
+    const e = {
+        x,y,name,
+        hp:characters[name].hp,
+        maxHp:characters[name].hp,
+        timer:Math.floor(Math.random()*60),
+        flash:0
+    };
+
+    clamp(e);
+
+    enemies.push(e);
+
+    burst(e.x,e.y,characters[name].color,20);
+
+}
+
+$("spawn").onclick = () => {
+
+    spawnEnemy(mouseX,mouseY);
+
+};
+
+$("spawnFive").onclick = () => {
+
+    for (let i=0;i<5;i++) {
+
+        spawnEnemy(
+            60+Math.random()*(W-120),
+            TOP+60+Math.random()*(H-TOP-120)
+        );
+
+    }
+
+};
+
+$("clear").onclick = () => {
+
+    enemies = [];
+    bullets = [];
+    waves = [];
+    beams = [];
+    blackHole = null;
+
+};
+
+$("reset").onclick = () => location.reload();
+
+// =============================
+// INPUT
+// =============================
+
+window.addEventListener("keydown",e => {
+
+    if (["INPUT","SELECT"].includes(e.target.tagName)) return;
+
+    const k = e.key.toLowerCase();
+
+    keys[k] = true;
+
+    if ([" ","arrowup","arrowdown",
+        "arrowleft","arrowright"].includes(k)) {
+
+        e.preventDefault();
+
+    }
+
+    if (e.repeat) return;
+
+    if (k === " ") special();
+    if (k === "e") ultimate();
+    if (k === "f") spawnEnemy(mouseX,mouseY);
+
+    if (k === "shift" && dodgeCD <= 0) {
+
+        dodgeTimer = 12;
+        dodgeCD = 60;
+
+    }
+
+});
+
+window.addEventListener("keyup",e => {
+
+    keys[e.key.toLowerCase()] = false;
+
+});
+
+window.addEventListener("blur",() => {
+
+    firing = false;
+
+    for (const k in keys) keys[k] = false;
+
+});
+
+function updateMouse(e) {
+
+    const b = canvas.getBoundingClientRect();
+
+    mouseX = (e.clientX-b.left)*W/b.width;
+    mouseY = (e.clientY-b.top)*H/b.height;
+
+}
+
+canvas.onpointermove = updateMouse;
+
+canvas.onpointerdown = e => {
+
+    document.activeElement.blur();
+
+    updateMouse(e);
+    firing = true;
+    attack();
+
+};
+
+window.addEventListener("pointerup",() => {
+
+    firing = false;
+
+});
+
+// =============================
+// COMBAT
+// =============================
+
+function damageEnemy(e,amount) {
+
+    if (e.hp <= 0) return;
+
+    e.hp -= amount;
+    e.flash = 5;
+
+    burst(e.x,e.y,"#ffffff",6);
+
+}
+
+function hurtPlayer(amount,source=null) {
+
+    if ($("god").checked ||
+        player.flash>0 ||
+        dodgeTimer>0) return;
+
+    player.hp -= amount;
+    player.flash = 35;
+
+    if (
+        player.name === "Voip" &&
+        source &&
+        distance(player,source)<115
+    ) {
+
+        damageEnemy(source,amount*.25);
+
+    }
+
+    if (player.hp <= 0) {
+
+        player.hp = number("health",1000);
+        player.x = W/2;
+        player.y = H/2;
+
+        burst(player.x,player.y,"#ffffff",60);
+
+    }
+
+}
+
+function shoot(x,y,angle,speed,damage,color,enemy=false,source=null) {
+
+    if (bullets.length >= 400) return;
+
+    bullets.push({
+        x,y,
+        vx:Math.cos(angle)*speed,
+        vy:Math.sin(angle)*speed,
+        damage,color,enemy,source,
+        life:150
+    });
+
+}
+
+function attack() {
+
+    if (attackCD>0) return;
+
+    attackCD = Math.max(1,18*number("cooldown",1));
+
+    const angle = Math.atan2(
+        mouseY-player.y,
+        mouseX-player.x
+    );
+
+    const damage = number("damage",25);
+    const color = characters[player.name].color;
+
+    if (player.name === "Voip" ||
+        player.name === "Captain Pixel") {
+
+        const dx = Math.cos(angle);
+        const dy = Math.sin(angle);
+
+        beams.push({
+            x:player.x,
+            y:player.y,
+            endX:player.x+dx*1500,
+            endY:player.y+dy*1500,
+            life:8
+        });
+
+        for (const e of enemies) {
+
+            const rx = e.x-player.x;
+            const ry = e.y-player.y;
+
+            if (
+                rx*dx+ry*dy>=0 &&
+                Math.abs(rx*dy-ry*dx)<35
+            ) {
+
+                damageEnemy(e,damage);
+
+            }
+
+        }
+
+    } else if (player.name === "Roman") {
+
+        waves.push({
+            x:player.x,y:player.y,
+            radius:0,max:100,
+            damage,color:"#ffffff",
+            hit:new Set()
+        });
+
+    } else {
+
+        shoot(
+            player.x,player.y,
+            angle,10,damage,color
+        );
+
+    }
+
+}
+
+function special() {
+
+    if (specialCD>0) return;
+
+    specialCD = 300*number("cooldown",1);
+
+    const damage = number("damage",25);
+
+    if (player.name === "Voip") {
+
+        waves.push({
+            x:mouseX,y:mouseY,
+            radius:0,max:1200,
+            damage:damage*3,
+            color:"#fff6aa",
+            heal:true,
+            healed:false,
+            hit:new Set()
+        });
+
+    } else if (player.name === "??????") {
+
+        waves.push({
+            x:player.x,y:player.y,
+            radius:0,max:1200,
+            damage:damage*20,
+            color:"rainbow",
+            hit:new Set()
+        });
+
+    } else {
+
+        for (let i=0;i<24;i++) {
+
+            shoot(
+                player.x,player.y,
+                i/24*Math.PI*2,
+                8,damage*2,
+                characters[player.name].color
+            );
+
+        }
+
+    }
+
+}
+
+function ultimate() {
+
+    if (ultimateCD>0) return;
+
+    ultimateCD = 1200*number("cooldown",1);
+
+    if (player.name === "Voip") {
+
+        blackHole = {
+            x:W-player.x,
+            y:TOP+H-player.y,
+            life:600
+        };
+
+        clamp(blackHole);
+
+    } else {
+
+        for (const e of enemies) {
+
+            damageEnemy(
+                e,
+                number("damage",25)*
+                (player.name === "??????" ? 50 : 5)
+            );
+
+        }
+
+        burst(player.x,player.y,"#ffffff",100);
+
+        waves.push({
+            x:player.x,y:player.y,
+            radius:0,max:1200,
+            damage:0,
+            color:"#ffffff",
+            hit:new Set()
+        });
+
+    }
+
+}
+
+// =============================
+// GAME UPDATE
+// =============================
+
+function update() {
+
+    frame++;
+
+    attackCD = Math.max(0,attackCD-1);
+    specialCD = Math.max(0,specialCD-1);
+    ultimateCD = Math.max(0,ultimateCD-1);
+    dodgeCD = Math.max(0,dodgeCD-1);
+    dodgeTimer = Math.max(0,dodgeTimer-1);
+    player.flash = Math.max(0,player.flash-1);
+
+    let dx = 0;
+    let dy = 0;
+
+    if (keys.w || keys.arrowup) dy--;
+    if (keys.s || keys.arrowdown) dy++;
+    if (keys.a || keys.arrowleft) dx--;
+    if (keys.d || keys.arrowright) dx++;
+
+    const d = Math.hypot(dx,dy)||1;
+
+    const speed = number("speed",5)*
+        (dodgeTimer>0 ? 2.5 : 1);
+
+    if ($("world").value === "Ice Planet") {
+
+        player.vx = player.vx*.9+dx/d*speed*.1;
+        player.vy = player.vy*.9+dy/d*speed*.1;
+
+    } else {
+
+        player.vx = dx/d*speed;
+        player.vy = dy/d*speed;
+
+    }
+
+    player.x += player.vx;
+    player.y += player.vy;
+
+    clamp(player);
+
+    if (firing) attack();
+
+    if (
+        $("world").value === "Lava" &&
+        $("hazards").checked
+    ) {
+
+        for (const lava of decorations) {
+
+            if (distance(player,lava)<lava.r) {
+
+                hurtPlayer(10);
+
+            }
+
+        }
+
+    }
+
+    for (const e of enemies) {
+
+        if (e.hp<=0) continue;
+
+        e.flash = Math.max(0,e.flash-1);
+
+        if ($("freeze").checked) continue;
+
+        e.timer++;
+
+        const ex = player.x-e.x;
+        const ey = player.y-e.y;
+        const ed = Math.hypot(ex,ey)||1;
+
+        if (ed>55) {
+
+            e.x += ex/ed*2;
+            e.y += ey/ed*2;
+
+        }
+
+        if (ed<55) hurtPlayer(15,e);
+
+        if (e.timer%90===0) {
+
+            shoot(
+                e.x,e.y,
+                Math.atan2(ey,ex),
+                5,12,
+                "#ff5577",
+                true,e
+            );
+
+        }
+
+        clamp(e);
+
+    }
+
+    if (blackHole) {
+
+        blackHole.life--;
+
+        for (const e of enemies) {
+
+            const dx = blackHole.x-e.x;
+            const dy = blackHole.y-e.y;
+            const d = Math.hypot(dx,dy)||1;
+
+            e.x += dx/d*Math.min(7,d);
+            e.y += dy/d*Math.min(7,d);
+
+            if (blackHole.life%60===0) {
+
+                damageEnemy(e,10);
+
+            }
+
+        }
+
+        for (const b of bullets) {
+
+            const dx = blackHole.x-b.x;
+            const dy = blackHole.y-b.y;
+            const d = Math.hypot(dx,dy)||1;
+
+            b.vx += dx/d*.5;
+            b.vy += dy/d*.5;
+
+            if (d<30) b.life=0;
+
+        }
+
+        if (blackHole.life<=0) blackHole=null;
+
+    }
+
+    for (const w of waves) {
+
+        const old = w.radius;
+
+        w.radius += 10;
+
+        for (const e of enemies) {
+
+            const d = distance(w,e);
+
+            if (
+                !w.hit.has(e) &&
+                d<=w.radius+30 &&
+                d>=old-30
+            ) {
+
+                w.hit.add(e);
+                damageEnemy(e,w.damage);
+
+            }
+
+        }
+
+        if (
+            w.heal &&
+            !w.healed &&
+            distance(w,player)<=w.radius+30
+        ) {
+
+            w.healed=true;
+
+            player.hp=Math.min(
+                number("health",1000),
+                player.hp+50
+            );
+
+            burst(player.x,player.y,"#77ff99",30);
+
+        }
+
+    }
+
+    waves = waves.filter(w=>w.radius<w.max);
+
+    for (const b of bullets) {
+
+        b.x += b.vx;
+        b.y += b.vy;
+        b.life--;
+
+        if (b.life<=0) continue;
+
+        if (b.enemy) {
+
+            if (distance(b,player)<30) {
+
+                hurtPlayer(b.damage,b.source);
+                b.life=0;
+
+            }
+
+        } else {
+
+            for (const e of enemies) {
+
+                if (e.hp>0 && distance(b,e)<30) {
+
+                    damageEnemy(e,b.damage);
+                    b.life=0;
+                    break;
+
+                }
+
+            }
+
+        }
+
+    }
+
+    bullets = bullets.filter(b=>
+        b.life>0 &&
+        b.x>-50 && b.x<W+50 &&
+        b.y>TOP-50 && b.y<H+50
+    );
+
+    for (const e of enemies) {
+
+        if (e.hp<=0) {
+
+            kills++;
+            burst(e.x,e.y,characters[e.name].color,25);
+
+        }
+
+    }
+
+    enemies = enemies.filter(e=>e.hp>0);
+
+    for (const p of particles) {
+
+        p.x+=p.vx;
+        p.y+=p.vy;
+        p.life--;
+
+    }
+
+    particles=particles.filter(p=>p.life>0);
+
+    for (const b of beams) b.life--;
+
+    beams=beams.filter(b=>b.life>0);
+
+}
+
+// =============================
+// CHARACTER GRAPHICS
+// =============================
+
+function drawCharacter(c,isPlayer=false) {
+
+    const name = c.name;
+    const color = characters[name].color;
+
+    ctx.save();
+    ctx.translate(c.x,c.y);
+
+    if (c.flash>0 && frame%8<3) {
+
+        ctx.globalAlpha=.4;
+
+    }
+
+    if (
+        !isPlayer &&
+        player.name==="Voip" &&
+        distance(c,player)<115
+    ) {
+
+        ctx.filter="invert(1)";
+
+    }
+
+    if (name==="Voip") {
+
+        circle(0,0,115,"rgba(180,150,255,.06)");
+        ring(0,0,115,"#9988bb");
+
+        circle(0,0,30,"#000000");
+        ring(0,0,31,"#ffffff",3);
+
+        for (let i=0;i<8;i++) {
+
+            const a=i/8*Math.PI*2+frame*.04;
+
+            circle(
+                Math.cos(a)*42,
+                Math.sin(a)*42,
+                3,"#ffffff"
+            );
+
+        }
+
+        rect(-18,-8,12,7,"#ffffff");
+        rect(6,-8,12,7,"#ffffff");
+
+    } else if (name==="Captain Pixel") {
+
+        rect(-15,-15,30,35,"#cccccc");
+        rect(-15,-32,30,22,"#eeeeee");
+        rect(-11,-28,22,13,"#3399ff");
+        rect(-14,20,11,12,"#777777");
+        rect(3,20,11,12,"#777777");
+
+    } else if (name==="Roman") {
+
+        rect(-17,-15,34,35,"#5555cc");
+        rect(-14,-30,28,22,"#cccccc");
+        rect(-10,-23,20,5,"#222222");
+        rect(22,-32,6,50,"#eeeeee");
+        rect(15,5,20,5,"#ffcc33");
+
+    } else if (name==="The Sun") {
+
+        circle(0,0,45,"#ff6611");
+        circle(0,0,36,"#ffdd33");
+        rect(-23,-10,16,8,"#442200");
+        rect(7,-10,16,8,"#442200");
+
+    } else if (name.startsWith("The ")) {
+
+        ctx.fillStyle="#171322";
+
+        ctx.beginPath();
+        ctx.moveTo(0,-45);
+        ctx.lineTo(38,35);
+        ctx.lineTo(-38,35);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle=color;
+        ctx.lineWidth=3;
+        ctx.stroke();
+
+        rect(-18,-12,12,5,color);
+        rect(6,-12,12,5,color);
+
+        ring(0,0,50,color);
+
+    } else {
+
+        const bob=Math.sin(frame*.12)*3;
+
+        rect(-21,12+bob,15,20,color);
+        rect(6,12-bob,15,20,color);
+
+        if (name==="??????") {
+
+            const g=ctx.createLinearGradient(-35,-25,35,25);
+
+            g.addColorStop(0,"#ff3333");
+            g.addColorStop(.25,"#ffdd33");
+            g.addColorStop(.5,"#33dd55");
+            g.addColorStop(.75,"#3399ff");
+            g.addColorStop(1,"#bb55ff");
+
+            ctx.fillStyle=g;
+
+        } else {
+
+            ctx.fillStyle=color;
+
+        }
+
+        ctx.beginPath();
+        ctx.roundRect(-35,-27,70,54,20);
+        ctx.fill();
+
+        rect(-22,-14,17,20,"#ffffff");
+        rect(5,-14,17,20,"#ffffff");
+
+        rect(-15,-8,7,10,"#111111");
+        rect(10,-8,7,10,"#111111");
+
+        if (name==="Golden Borp") {
+
+            rect(-22,-40,44,15,"#ffdd33");
+
+            for (let i=0;i<3;i++) {
+
+                rect(-22+i*17,-49,10,15,"#ffdd33");
+
+            }
+
+        }
+
+    }
+
+    ctx.restore();
+
+    if (!isPlayer) {
+
+        rect(c.x-30,c.y-55,60,6,"#222222");
+
+        rect(
+            c.x-30,c.y-55,
+            60*Math.max(0,c.hp/c.maxHp),
+            6,"#ff5577"
+        );
+
+    }
+
+    ctx.fillStyle="#ffffff";
+    ctx.textAlign="center";
+    ctx.font="11px monospace";
+    ctx.fillText(name,c.x,c.y+47);
+
+}
+
+// =============================
+// DRAW GAME
+// =============================
+
+function draw() {
+
+    ctx.drawImage(background,0,0);
+
+    ctx.save();
+
+    ctx.beginPath();
+    ctx.rect(0,TOP,W,H-TOP);
+    ctx.clip();
+
+    if (blackHole) {
+
+        for (let i=0;i<40;i++) {
+
+            const a=i*.5+frame*.06;
+            const r=25+i*2;
+
+            circle(
+                blackHole.x+Math.cos(a)*r,
+                blackHole.y+Math.sin(a)*r,
+                3,"#bbaaff"
+            );
+
+        }
+
+        circle(blackHole.x,blackHole.y,35,"#000000");
+
+        ring(blackHole.x,blackHole.y,36,"#ffffff",3);
+
+    }
+
+    for (const w of waves) {
+
+        const color = w.color==="rainbow"
+            ? `hsl(${frame*8%360},100%,60%)`
+            : w.color;
+
+        ring(w.x,w.y,w.radius,color,5);
+
+        if (w.heal) circle(w.x,w.y,12,"#ffffff");
+
+    }
+
+    for (const b of bullets) {
+
+        circle(b.x,b.y,7,b.color);
+        circle(b.x,b.y,3,"#ffffff");
+
+    }
+
+    for (const b of beams) {
+
+        ctx.globalAlpha=b.life/8;
+        ctx.strokeStyle="#ffffff";
+        ctx.lineWidth=7;
+
+        ctx.beginPath();
+        ctx.moveTo(b.x,b.y);
+        ctx.lineTo(b.endX,b.endY);
+        ctx.stroke();
+
+        ctx.globalAlpha=1;
+
+    }
+
+    for (const e of enemies) {
+
+        drawCharacter(e);
+
+    }
+
+    drawCharacter(player,true);
+
+    for (const p of particles) {
+
+        ctx.globalAlpha=p.life/30;
+        rect(p.x,p.y,4,4,p.color);
+
+    }
+
+    ctx.globalAlpha=1;
+
+    ctx.restore();
+
+    // HUD
+
+    rect(0,0,W,TOP,"#10101c");
+
+    ctx.font="bold 18px monospace";
+    ctx.textAlign="left";
+    ctx.fillStyle="#ffffff";
+
+    ctx.fillText(player.name,15,22);
+
+    rect(15,32,280,18,"#333333");
+
+    rect(
+        15,32,
+        280*Math.max(0,Math.min(1,
+            player.hp/number("health",1000)
+        )),
+        18,"#66dd88"
+    );
+
+    ctx.font="13px monospace";
+
+    ctx.fillText(
+        Math.ceil(player.hp)+"/"+number("health",1000),
+        20,46
+    );
+
+    ctx.fillText(
+        "Enemies: "+enemies.length+" | Defeated: "+kills,
+        340,25
+    );
+
+    ctx.fillText(
+        "World: "+$("world").value,
+        340,48
+    );
+
+    ctx.fillText(
+        "Special: "+Math.ceil(specialCD/60)+"s",
+        15,70
+    );
+
+    ctx.fillText(
+        "Ultimate: "+Math.ceil(ultimateCD/60)+"s",
+        200,70
+    );
+
+    if ($("god").checked) {
+
+        ctx.fillStyle="#ffdd55";
+        ctx.fillText("GOD MODE ACTIVE",740,25);
+
+    }
+
+    if ($("freeze").checked) {
+
+        ctx.fillStyle="#88ddff";
+        ctx.fillText("ENEMIES FROZEN",740,48);
+
+    }
+
+}
+
+// =============================
+// GAME LOOP
+// =============================
+
+let last=performance.now();
+let accumulator=0;
+
+function loop(now) {
+
+    accumulator+=Math.min(now-last,100);
+
+    last=now;
+
+    while (accumulator>=1000/60) {
+
+        update();
+        accumulator-=1000/60;
+
+    }
+
+    draw();
+
+    requestAnimationFrame(loop);
+
+}
+
+requestAnimationFrame(loop);
+
+</script>
+</body>
+</html>
