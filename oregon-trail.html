@@ -223,7 +223,7 @@ function paragraph(text) {
 }
 
 function alive() {
-
+if (!state || !state.party) return [];
     return state.party.filter(p=>p.alive);
 
 }
@@ -779,12 +779,111 @@ say(p.name + " has died of " + cause + ".");
 // ============================
 // RANDOM EVENTS
 // ============================
-
 function randomEvent() {
+
+    if (!state || alive().length===0) return;
+
+    const contagious = [
+    "Dysentery",
+    "Cholera",
+    "Typhoid",
+    "Measles"
+];
+
+for (const sick of alive()) {
+
+    if (!contagious.includes(sick.illness)) continue;
+
+    if (sick.quarantined) continue;
+
+    for (const healthy of alive()) {
+
+        if (healthy.illness) continue;
+
+        if (Math.random()<0.5) {
+
+            healthy.illness = sick.illness;
+healthy.quarantined = false;
+
+const decision = prompt(
+    healthy.name+" caught "+sick.illness+"!\n\n"+
+    "1. Keep traveling\n"+
+    "2. Quarantine traveler\n"+
+    "3. Abandon traveler",
+    "1"
+);
+
+if (decision==="2") {
+
+    healthy.quarantined = true;
+
+    say(healthy.name+" has been quarantined.");
+
+}
+
+if (decision==="3") {
+
+    if (confirm("Abandon "+healthy.name+"?")) {
+
+        healthy.alive = false;
+        healthy.causeOfDeath = "Abandoned on the trail";
+
+        say(healthy.name+" was left behind.");
+
+    }
+
+}
+            alert(
+                healthy.name+" caught "+
+                sick.illness+" from "+sick.name+"!"
+            );
+
+            say(
+                healthy.name+" caught "+
+                sick.illness+" from "+sick.name+"!"
+            );
+
+        }
+
+    }
+
+}
+
 
     if (Math.random()>.18) return;
 
-    const event = rand(0,7);
+    const event = rand(0,8);
+
+if (event===8) {
+
+    const party = alive();
+
+    if (party.length===0) return;
+
+    const p = party[rand(0,party.length-1)];
+
+    p.illness = "Rattlesnake bite";
+    p.hp -= 50;
+
+    alert(p.name+" was bitten by a rattlesnake!");
+
+    say(p.name+" was bitten by a rattlesnake!");
+
+    if (p.hp<=0) {
+
+        p.hp = 0;
+        p.alive = false;
+        p.causeOfDeath = "Rattlesnake bite";
+
+        alert(p.name+" has died from a rattlesnake bite.");
+
+        say(p.name+" has died from a rattlesnake bite.");
+
+    }
+
+    return;
+
+}
 
     if (event===0) {
 
@@ -802,7 +901,41 @@ function randomEvent() {
         p.illness = diseases[rand(0,diseases.length-1)];
 
         say(p.name+" has "+p.illness+".");
+p.quarantined = false;
 
+const choice = prompt(
+    p.name+" has "+p.illness+"!\n\n"+
+    "What will you do?\n\n"+
+    "1. Keep traveling\n"+
+    "2. Quarantine traveler\n"+
+    "3. Abandon traveler",
+    "1"
+);
+
+if (choice==="2") {
+
+    p.quarantined = true;
+
+    say(p.name+" has been quarantined.");
+
+    alert(p.name+" has been isolated from the party.");
+
+}
+
+if (choice==="3") {
+
+    if (confirm("Permanently abandon "+p.name+"?")) {
+
+        p.alive = false;
+        p.causeOfDeath = "Abandoned on the trail";
+
+        say(p.name+" was left behind.");
+
+        alert(p.name+" is no longer part of your party.");
+
+    }
+
+}
     }
 
     if (event===1) {

@@ -155,11 +155,11 @@ let cutsceneStart = performance.now();
 }
                 secretInput = "";
 
-                alert(
-                    developerMode
-                        ? "🚀 DEVELOPER MODE ON! Press 1-8 to skip levels."
-                        : "🔒 Developer mode OFF!"
-                );
+                if (developerMode) {
+    document.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "L" })
+    );
+}
             }
         }
 
@@ -180,8 +180,17 @@ if (developerMode && !event.repeat) {
     }
 }
         // SECRET LEVEL SKIP!
-        if (developerMode && /[1-8]$/.test(key)) {
-            const level = Number(key);
+        if (developerMode && key === "L") {
+    const input = prompt("DEVELOPER MODE\nEnter level number (1-12):");
+
+    if (input === null) return;
+
+    const level = Number(input);
+
+    if (!Number.isInteger(level) || level < 1 || level > 12) {
+        alert("Invalid level number!");
+        return;
+    }
 
             if (level === 1) {
                 // Level 1 is the original starting level
@@ -196,7 +205,10 @@ if (developerMode && !event.repeat) {
             if (level === 6) loadLevel6();
             if (level === 7) loadLevel7();
             if (level === 8) loadLevel8();
-
+            if (level === 9) loadLevel9();
+            if (level === 10) loadLevel10();
+            if (level === 11) loadLevel11();
+            if (level === 12) loadLevel12();
             // Resume gameplay after skipping
             gamePaused = false;
             gameWon = false;
@@ -546,6 +558,37 @@ dying: false,
 }
 function update() {
     if (gameWon) return;
+    if (arenaInvincibility > 0) {
+    arenaInvincibility--;
+}
+    // LEVEL 12 AVALANCHE SEQUENCE
+if (currentLevel === 12) {
+    updateAvalanche();
+updateSpaceRay();
+updateArenaEnemies();
+updateIceGiant();
+if (arenaRestartPending) {
+    arenaRestartPending = false;
+    restartArenaCheckpoint();
+    return;
+}
+    if (avalancheStage === "avalanche") {
+        return;
+    }
+}
+// UPDATE ICE WOLVES
+if ((currentLevel === 10 ||
+    (currentLevel === 12 && avalancheStage === "ravine")) &&
+    !portalTraveling &&
+    !portalFireBlasting) {
+    updateIceWolves();
+}
+    // LEVEL 9 - FALLING ICICLE ATTACKS
+if ((currentLevel === 9 || currentLevel === 11) &&
+    !portalTraveling && !portalFireBlasting){
+    updateIcicles();
+}
+
     // UPDATE SUMMONED ENEMIES
 for (const enemy of summonedEnemies) {
 
@@ -910,8 +953,16 @@ else if (currentLevel === 7) {
     loadLevel8();
 }
 else if (currentLevel === 8) {
-    portalTraveling = false;
-    gameWon = true;
+    loadLevel9();
+}
+else if (currentLevel === 9) {
+    loadLevel10();
+}
+else if (currentLevel === 10) {
+    loadLevel11();
+}
+else if (currentLevel === 11) {
+    loadLevel12();
 }
 
 
@@ -1177,7 +1228,370 @@ if (currentLevel >= 7) {
     ctx.arc(planetX - 20, planetY + 30, 8, 0, Math.PI * 2);
     ctx.fill();
 // WORLD 2 - DISTANT FROZEN MOUNTAINS!
-if (currentLevel >= 7) {
+if (currentLevel === 12 && avalancheStage === "arena") {
+    ctx.save();
+
+    // Underground arena background
+    const arena = ctx.createLinearGradient(0, 0, 0, 450);
+
+    arena.addColorStop(0, "#050e1c");
+    arena.addColorStop(0.5, "#173a55");
+    arena.addColorStop(1, "#386980");
+
+    ctx.fillStyle = arena;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Giant frozen pillars
+    for (let x = 60; x < canvas.width; x += 160) {
+        ctx.fillStyle = "#254c65";
+        ctx.fillRect(x, 0, 65, 410);
+
+        ctx.fillStyle = "#497e99";
+        ctx.fillRect(x, 0, 12, 410);
+    }
+
+    // Jagged ice ceiling
+    for (let x = 0; x < canvas.width; x += 45) {
+        ctx.fillStyle = "#80bed8";
+
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x + 22, 40 + Math.abs(Math.sin(x)) * 65);
+        ctx.lineTo(x + 45, 0);
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    // Frozen arena walls
+    ctx.fillStyle = "#639db9";
+    ctx.fillRect(0, 0, 20, 410);
+    ctx.fillRect(canvas.width - 20, 0, 20, 410);
+
+    ctx.fillStyle = "#b4eaff";
+    ctx.fillRect(15, 0, 5, 410);
+    ctx.fillRect(canvas.width - 20, 0, 5, 410);
+
+    ctx.restore();
+
+} else if (currentLevel === 12) {
+    ctx.save();
+
+    // Frozen sky
+    const sky = ctx.createLinearGradient(0, 0, 0, 450);
+    sky.addColorStop(0, "#456c89");
+    sky.addColorStop(1, "#b9e0f2");
+
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Massive frozen ravine walls
+    for (let layer = 0; layer < 3; layer++) {
+        const shift = cameraX * (0.2 + layer * 0.25);
+
+        ctx.fillStyle = [
+            "#94b9d0",
+            "#537d99",
+            "#294b65"
+        ][layer];
+
+        ctx.beginPath();
+        ctx.moveTo(0, 450);
+
+        for (let x = 0; x <= canvas.width + 50; x += 50) {
+            const y = 50 + layer * 60 +
+                Math.sin((x + shift) / 65) * 65;
+
+            ctx.lineTo(x, y);
+        }
+
+        ctx.lineTo(canvas.width + 50, 450);
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    // Cracks in the ice walls
+    ctx.strokeStyle = "#17394f";
+    ctx.lineWidth = 3;
+
+    for (let i = 0; i < 25; i++) {
+        const x = i * 150 - cameraX * 0.7;
+
+        ctx.beginPath();
+        ctx.moveTo(x, 150);
+        ctx.lineTo(x + 25, 210);
+        ctx.lineTo(x - 10, 270);
+        ctx.lineTo(x + 15, 390);
+        ctx.stroke();
+    }
+
+    // Blowing snow
+    ctx.fillStyle = "rgba(255,255,255,0.8)";
+
+    for (let i = 0; i < 90; i++) {
+        const x = (i * 137 + performance.now() * 0.12)
+            % canvas.width;
+        const y = (i * 79 + performance.now() * 0.05)
+            % canvas.height;
+
+        ctx.fillRect(x, y, 4, 2);
+    }
+
+    ctx.restore();
+
+} else if (currentLevel === 11) {
+    ctx.save();
+
+    // Deep underground cave
+    const cave = ctx.createLinearGradient(
+        0, 0, 0, canvas.height
+    );
+
+    cave.addColorStop(0, "#08121e");
+    cave.addColorStop(0.5, "#294657");
+    cave.addColorStop(1, "#101e2b");
+
+    ctx.fillStyle = cave;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Jagged cave walls
+    for (let layer = 0; layer < 3; layer++) {
+        const shift = cameraX * (0.2 + layer * 0.2);
+
+        ctx.fillStyle = [
+            "#243b4b",
+            "#192c3b",
+            "#10202d"
+        ][layer];
+
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+
+        for (let x = 0; x <= canvas.width + 40; x += 40) {
+            const y = 65 + layer * 25 +
+                Math.sin((x + shift) / 55) * 35;
+
+            ctx.lineTo(x, y);
+        }
+
+        ctx.lineTo(canvas.width, 0);
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    // Hanging ice formations
+    for (let i = 0; i < 45; i++) {
+        const x = i * 125 - cameraX * 0.8;
+        const length = 40 + Math.abs(Math.sin(i * 8)) * 90;
+
+        ctx.fillStyle = "#497f99";
+        ctx.beginPath();
+        ctx.moveTo(x - 20, 80);
+        ctx.lineTo(x + 20, 80);
+        ctx.lineTo(x, 80 + length);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = "#8fc9df";
+        ctx.beginPath();
+        ctx.moveTo(x - 15, 80);
+        ctx.lineTo(x - 4, 80);
+        ctx.lineTo(x, 80 + length);
+        ctx.fill();
+    }
+
+    // Glowing ice crystals
+    for (let i = 0; i < 35; i++) {
+        const x = i * 170 - cameraX * 0.6;
+        const y = 390;
+
+        ctx.fillStyle = "#397b96";
+
+        ctx.beginPath();
+        ctx.moveTo(x - 20, y);
+        ctx.lineTo(x - 12, y - 65);
+        ctx.lineTo(x + 5, y - 85);
+        ctx.lineTo(x + 20, y - 45);
+        ctx.lineTo(x + 15, y);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = "#75cbe5";
+        ctx.beginPath();
+        ctx.moveTo(x - 12, y - 65);
+        ctx.lineTo(x + 5, y - 85);
+        ctx.lineTo(x + 5, y);
+        ctx.lineTo(x - 20, y);
+        ctx.fill();
+    }
+
+    ctx.restore();
+
+} else if (currentLevel === 10) {
+    ctx.save();
+
+    // Dark winter sky
+    const sky = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    sky.addColorStop(0, "#030b18");
+    sky.addColorStop(1, "#29485c");
+
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Three layers of snowy pine trees
+    for (let layer = 0; layer < 3; layer++) {
+        const shift = cameraX * (0.2 + layer * 0.2);
+        const spacing = 110;
+
+        for (let i = -2; i < canvas.width / spacing + 2; i++) {
+            const x = i * spacing - shift % spacing;
+            const seed = i + Math.floor(shift / spacing);
+            const height = 180 + layer * 65 +
+                Math.abs(Math.sin(seed * 7)) * 80;
+
+            const bottom = 420;
+            const top = bottom - height;
+
+            // Tree trunk
+            ctx.fillStyle = "#18232e";
+            ctx.fillRect(x - 8, top, 16, height);
+
+            // Pine branches
+            for (let b = 0; b < 4; b++) {
+                const y = top + b * height / 5;
+                const width = 25 + b * 15;
+
+                ctx.fillStyle = [
+                    "#29495b",
+                    "#183544",
+                    "#091f2b"
+                ][layer];
+
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+                ctx.lineTo(x - width, y + height / 3);
+                ctx.lineTo(x + width, y + height / 3);
+                ctx.closePath();
+                ctx.fill();
+
+                // Snow resting on branches
+                ctx.fillStyle = [
+                    "#66889c",
+                    "#8aafc4",
+                    "#c2dce8"
+                ][layer];
+
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+                ctx.lineTo(x - width * 0.65, y + height / 4);
+                ctx.lineTo(x, y + height / 6);
+                ctx.lineTo(x + width * 0.65, y + height / 4);
+                ctx.closePath();
+                ctx.fill();
+            }
+        }
+    }
+
+    // Mysterious glowing eyes
+    for (let i = 0; i < 15; i++) {
+        const x = i * 310 + 180 - cameraX * 0.8;
+        const y = 345 + Math.sin(i * 8) * 25;
+
+        if (Math.sin(performance.now() / 900 + i) > -0.7) {
+            ctx.shadowColor = "#00eeff";
+            ctx.shadowBlur = 12;
+            ctx.fillStyle = "#66ffff";
+
+            ctx.fillRect(x - 8, y, 6, 4);
+            ctx.fillRect(x + 8, y, 6, 4);
+        }
+    }
+
+    ctx.shadowBlur = 0;
+
+    // Falling snow
+    for (let i = 0; i < 65; i++) {
+        const x = (i * 137 + performance.now() * 0.015)
+            % canvas.width;
+        const y = (i * 79 + performance.now() * 0.04)
+            % canvas.height;
+
+        ctx.fillStyle = "rgba(230, 250, 255, 0.7)";
+        ctx.fillRect(x, y, 2, 2);
+    }
+
+    ctx.restore();
+
+} else if (currentLevel === 9) {
+    ctx.save();
+
+    // Deep frozen canyon
+    const iceSky = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    iceSky.addColorStop(0, "#071b35");
+    iceSky.addColorStop(0.5, "#164c70");
+    iceSky.addColorStop(1, "#67c9e8");
+
+    ctx.fillStyle = iceSky;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Massive layered ice cliffs
+    for (let layer = 0; layer < 3; layer++) {
+        const shift = cameraX * (0.2 + layer * 0.15);
+        const colors = ["#194361", "#28678c", "#398bad"];
+
+        for (let i = -1; i < canvas.width / 180 + 2; i++) {
+            const x = i * 180 - shift % 180;
+            const peak = 40 + layer * 55 +
+                Math.abs(Math.sin(i * 7 + Math.floor(shift / 180) * 7)) * 90;
+
+            ctx.fillStyle = colors[layer];
+            ctx.beginPath();
+            ctx.moveTo(x, 450);
+            ctx.lineTo(x + 15, peak + 80);
+            ctx.lineTo(x + 45, peak);
+            ctx.lineTo(x + 95, peak + 20);
+            ctx.lineTo(x + 130, peak + 110);
+            ctx.lineTo(x + 180, 450);
+            ctx.closePath();
+            ctx.fill();
+
+            // Bright frozen cliff edges
+            ctx.fillStyle = "#85d9ed";
+            ctx.beginPath();
+            ctx.moveTo(x + 45, peak);
+            ctx.lineTo(x + 95, peak + 20);
+            ctx.lineTo(x + 65, peak + 180);
+            ctx.closePath();
+            ctx.fill();
+
+            // Deep cracks
+            ctx.strokeStyle = "#10354e";
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(x + 45, peak + 40);
+            ctx.lineTo(x + 30, peak + 110);
+            ctx.lineTo(x + 65, peak + 160);
+            ctx.lineTo(x + 40, peak + 250);
+            ctx.stroke();
+        }
+    }
+
+    // Giant background icicles
+    for (let i = 0; i < canvas.width / 65 + 2; i++) {
+        const x = i * 65 - (cameraX * 0.4) % 65;
+        const length = 35 + Math.abs(Math.sin(i * 4)) * 100;
+
+        ctx.fillStyle = "#9ce8ff";
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x + 40, 0);
+        ctx.lineTo(x + 18, length);
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    ctx.restore();
+
+} else if (currentLevel >= 7) {
     ctx.save();
 
     // Mountains move slowly as Captain Pixel explores
@@ -2115,6 +2529,112 @@ if (currentLevel === 7) {
 
     ctx.restore();
 }
+// LEVEL 9 - DRAW FALLING ICICLES
+drawIcicles();  
+// DRAW ICE WOLVES
+drawIceWolves();
+// LEVEL 11 - LIMITED VISION
+if (currentLevel === 11) {
+    ctx.save();
+
+    const lightX = player.x + player.width / 2 - cameraX;
+    const lightY = player.y + player.height / 2;
+
+    const darkness = ctx.createRadialGradient(
+        lightX, lightY, 65,
+        lightX, lightY, 185
+    );
+
+    darkness.addColorStop(0, "rgba(0, 0, 0, 0)");
+    darkness.addColorStop(0.4, "rgba(0, 0, 0, 0.1)");
+    darkness.addColorStop(0.7, "rgba(0, 0, 0, 0.65)");
+    darkness.addColorStop(1, "rgba(0, 0, 0, 0.98)");
+
+    ctx.fillStyle = darkness;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.restore();
+}
+// DRAW THE AVALANCHE
+if (currentLevel === 12 &&
+    avalancheStage === "avalanche") {
+
+    ctx.save();
+
+    // Massive moving wall of snow
+    const snowWall = avalancheTimer * 8 - 300;
+
+    ctx.fillStyle = "#dcefff";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(snowWall - 150, 0);
+    ctx.lineTo(snowWall + 80, canvas.height);
+    ctx.lineTo(0, canvas.height);
+    ctx.closePath();
+    ctx.fill();
+
+    // Flying snow and ice
+    for (const snow of avalancheSnow) {
+        ctx.fillStyle = "#ffffff";
+
+        ctx.beginPath();
+        ctx.arc(
+            snow.x,
+            snow.y,
+            snow.size,
+            0,
+            Math.PI * 2
+        );
+        ctx.fill();
+    }
+
+    // Flashing avalanche warning
+    if (Math.floor(avalancheTimer / 10) % 2 === 0) {
+        ctx.fillStyle = "#ff2222";
+        ctx.strokeStyle = "#000000";
+        ctx.lineWidth = 5;
+        ctx.font = "bold 42px Arial";
+        ctx.textAlign = "center";
+
+        ctx.strokeText("AVALANCHE!", canvas.width / 2, 100);
+        ctx.fillText("AVALANCHE!", canvas.width / 2, 100);
+    }
+
+    // Fade into whiteout
+    ctx.fillStyle = `rgba(255,255,255,${
+        Math.max(0, (avalancheTimer - 120) / 60)
+    })`;
+
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.restore();
+}
+drawArenaEnemies(drawZorp, drawCorp, drawBorp);
+drawSpaceRay();
+drawIceGiant();
+drawGiantSnowballs();
+drawGiantFists();
+// ARENA HEALTH DISPLAY
+if (currentLevel === 12 &&
+    avalancheStage === "arena") {
+
+    ctx.save();
+    ctx.font = "bold 30px Arial";
+    ctx.textAlign = "left";
+
+    for (let i = 0; i < 3; i++) {
+        ctx.fillStyle = i < arenaHearts
+            ? "#ff3333" : "#444444";
+
+        ctx.fillText("♥", 20 + i * 35, 75);
+    }
+
+    ctx.fillStyle = "#66ffff";
+    ctx.font = "bold 16px Arial";
+    ctx.fillText("SPACE RAY UNLOCKED", 20, 100);
+
+    ctx.restore();
+}
  // Draw score in a fixed position on the screen
 ctx.fillStyle = "#ffffff";
 ctx.font = "bold 24px Arial";
@@ -2954,6 +3474,1610 @@ spawnSlip(2400, 410);
     player.y = 300;
     player.velocityY = 0;
     player.jumping = true;
+}
+// LEVEL 9 - FALLING ICICLE SYSTEM
+let fallingIcicles = [];
+let icicleWarnings = [];
+let icicleTimer = 0;
+function updateIcicles() {
+   if (currentLevel !== 9 &&
+    currentLevel !== 11 &&
+    !(currentLevel === 12 &&
+      avalancheStage === "arena" &&
+      iceGiant && iceGiant.phase === 2)) return;
+    icicleTimer++;
+
+    // Create three warning signs every 5 seconds
+    if (icicleTimer >= 300) {
+        icicleTimer = 0;
+
+        for (let i = -1; i <= 1; i++) {
+            icicleWarnings.push({
+                x: Math.max(20, Math.min(worldWidth - 20,
+                    player.x + player.width / 2 + i * 100)),
+                timer: 120
+            });
+        }
+    }
+
+    // Countdown until the icicles fall
+    for (const warning of icicleWarnings) {
+        warning.timer--;
+
+        if (warning.timer === 0) {
+            fallingIcicles.push({
+                x: warning.x - 12,
+                y: -65,
+                width: 24,
+                height: 65,
+                speed: 3
+            });
+        }
+    }
+
+    icicleWarnings = icicleWarnings.filter(w => w.timer > 0);
+
+    // Falling icicle physics
+    for (const ice of fallingIcicles) {
+        ice.speed += 0.45;
+        ice.y += ice.speed;
+
+        // Hit Captain Pixel
+        if (
+            ice.x < player.x + player.width &&
+            ice.x + ice.width > player.x &&
+            ice.y < player.y + player.height &&
+            ice.y + ice.height > player.y
+        ) {
+            fallingIcicles = [];
+            icicleWarnings = [];
+            icicleTimer = 0;
+            if (currentLevel === 12) {
+    hurtArenaPlayer();
+} else {
+    resetPlayer();
+}
+            return;
+        }
+
+        // Shatter on platforms
+        for (const p of platforms) {
+            if (
+                ice.x + ice.width > p.x &&
+                ice.x < p.x + p.width &&
+                ice.y + ice.height >= p.y &&
+                ice.y < p.y + p.height
+            ) {
+                ice.destroyed = true;
+                break;
+            }
+        }
+    }
+
+    fallingIcicles = fallingIcicles.filter(
+        ice => !ice.destroyed && ice.y < canvas.height + 100
+    );
+}
+function drawIcicles() {
+    if (currentLevel !== 9 &&
+    currentLevel !== 11 &&
+    !(currentLevel === 12 &&
+      avalancheStage === "arena" &&
+      iceGiant && iceGiant.phase === 2)) return;
+
+    ctx.save();
+
+    // Flashing yellow warning signs
+    for (const warning of icicleWarnings) {
+        const x = warning.x - cameraX;
+        const y = 155;
+
+        if (Math.floor(warning.timer / 8) % 2 === 0) {
+            ctx.fillStyle = "#ffdd00";
+            ctx.strokeStyle = "#ff8800";
+            ctx.lineWidth = 3;
+
+            ctx.beginPath();
+            ctx.moveTo(x, y - 20);
+            ctx.lineTo(x - 17, y + 12);
+            ctx.lineTo(x + 17, y + 12);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = "#000000";
+            ctx.font = "bold 22px Arial";
+            ctx.textAlign = "center";
+            ctx.fillText("!", x, y + 7);
+
+            // Warning line showing the danger zone
+            ctx.strokeStyle = "rgba(255, 220, 0, 0.4)";
+            ctx.setLineDash([6, 8]);
+
+            ctx.beginPath();
+            ctx.moveTo(x, y + 20);
+            ctx.lineTo(x, canvas.height);
+            ctx.stroke();
+
+            ctx.setLineDash([]);
+        }
+    }
+
+    // Falling ice spikes
+    for (const ice of fallingIcicles) {
+        const x = ice.x - cameraX;
+
+        ctx.fillStyle = "#8ceaff";
+        ctx.strokeStyle = "#000000";
+ctx.lineWidth = 3;
+
+        ctx.beginPath();
+        ctx.moveTo(x, ice.y);
+        ctx.lineTo(x + ice.width, ice.y);
+        ctx.lineTo(x + ice.width / 2, ice.y + ice.height);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Shiny ice edge
+        ctx.fillStyle = "#e5faff";
+        ctx.beginPath();
+        ctx.moveTo(x, ice.y);
+        ctx.lineTo(x + 7, ice.y);
+        ctx.lineTo(x + ice.width / 2, ice.y + ice.height);
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    ctx.restore();
+}
+// WORLD 2 - LEVEL 9: ICICLE CANYON
+function loadLevel9() {
+    loadLevel8();
+
+    currentLevel = 9;
+    fallingIcicles = [];
+icicleWarnings = [];
+icicleTimer = 0;
+    worldWidth = 5000;
+
+    finishFlag.x = 4850;
+    finishFlag.y = 340;
+
+    platforms = [
+        // Frozen ground
+        { x: 0, y: 410, width: 500, height: 40 },
+        { x: 850, y: 410, width: 450, height: 40 },
+        { x: 1650, y: 410, width: 450, height: 40 },
+        { x: 2500, y: 410, width: 400, height: 40 },
+        { x: 3350, y: 410, width: 450, height: 40 },
+        { x: 4300, y: 410, width: 700, height: 40 },
+
+        // Ice stepping stones
+        { x: 550, y: 350, width: 100, height: 20 },
+        { x: 700, y: 310, width: 100, height: 20 },
+        { x: 1350, y: 340, width: 100, height: 20 },
+        { x: 1500, y: 290, width: 100, height: 20 },
+        { x: 2150, y: 350, width: 100, height: 20 },
+        { x: 2300, y: 300, width: 120, height: 20 },
+        { x: 2950, y: 340, width: 100, height: 20 },
+        { x: 3100, y: 280, width: 150, height: 20 },
+        { x: 3850, y: 350, width: 100, height: 20 },
+        { x: 4000, y: 300, width: 100, height: 20 },
+        { x: 4150, y: 250, width: 100, height: 20 }
+    ];
+
+    slips = [];
+
+    spawnSlip(1000, 410);
+    spawnSlip(1800, 410);
+    spawnSlip(2650, 410);
+    spawnSlip(3500, 410);
+    spawnSlip(4500, 410);
+    spawnSlip(4700, 410);
+
+    coins = [
+        { x: 600, y: 290, collected: false },
+        { x: 750, y: 250, collected: false },
+        { x: 1400, y: 280, collected: false },
+        { x: 1550, y: 230, collected: false },
+        { x: 2200, y: 290, collected: false },
+        { x: 2360, y: 240, collected: false },
+        { x: 3000, y: 280, collected: false },
+        { x: 3175, y: 220, collected: false },
+        { x: 4050, y: 240, collected: false },
+        { x: 4200, y: 190, collected: false }
+    ];
+
+    player.x = 60;
+    player.y = 300;
+    player.velocityY = 0;
+    player.jumping = true;
+}
+// ICE WOLF ENEMIES
+let iceWolves = [];
+
+function spawnIceWolf(x) {
+    iceWolves.push({
+        x: x,
+        y: 370,
+        width: 65,
+        height: 40,
+        speed: 6.5,
+        direction: -1,
+        state: "stalking",
+        timer: 0,
+        homeX: x,
+        velocityY: 0
+    });
+}
+function updateIceWolves() {
+    if (currentLevel !== 10 &&
+    !(currentLevel === 12 && avalancheStage === "ravine")) return;
+
+    for (const wolf of iceWolves) {
+        const distance = player.x - wolf.x;
+
+        // STALKING FROM THE FOREST
+        if (wolf.state === "stalking") {
+            if (Math.abs(distance) < 300) {
+                wolf.state = "warning";
+                wolf.timer = 60;
+            }
+        }
+
+        // EYES TURN RED
+        else if (wolf.state === "warning") {
+            wolf.timer--;
+
+            if (wolf.timer <= 0) {
+                wolf.state = "chasing";
+                wolf.timer = 300;
+            }
+        }
+
+        // ATTACK CAPTAIN PIXEL
+        else if (wolf.state === "chasing") {
+            wolf.timer--;
+
+            wolf.direction = player.x > wolf.x ? 1 : -1;
+
+            const nextX = wolf.x +
+                wolf.direction * wolf.speed;
+
+            // Prevent wolves from running into pits
+            const safeGround = platforms.some(p =>
+                p.y === 410 &&
+                nextX >= p.x &&
+                nextX + wolf.width <= p.x + p.width
+            );
+
+            // DASH AND REST ATTACK PATTERN
+const dashing = (300 - wolf.timer) % 180 < 60;
+
+if (safeGround && dashing) {
+    wolf.x = nextX;
+}
+
+            // Collision with Captain Pixel
+            if (
+                player.x < wolf.x + wolf.width &&
+                player.x + player.width > wolf.x &&
+                player.y < wolf.y + wolf.height &&
+                player.y + player.height > wolf.y
+            ) {
+                for (const w of iceWolves) {
+                    w.x = w.homeX;
+                    w.state = "stalking";
+                    w.timer = 0;
+                }
+
+                resetPlayer();
+                return;
+            }
+
+            // Retreat into the forest
+            if (wolf.timer <= 0) {
+                wolf.state = "retreating";
+                wolf.timer = 180;
+            }
+        }
+
+        // PREPARE ANOTHER AMBUSH
+        else if (wolf.state === "retreating") {
+            wolf.timer--;
+
+            if (wolf.timer <= 0) {
+                wolf.x = wolf.homeX;
+                wolf.state = "stalking";
+            }
+        }
+    }
+}
+function drawIceWolves() {
+    if (currentLevel !== 10 && currentLevel !== 12) return;
+
+    for (const wolf of iceWolves) {
+        ctx.save();
+        ctx.translate(wolf.x - cameraX + 32, wolf.y + 20);
+
+        // Hidden in the forest
+        if (wolf.state !== "chasing") {
+            ctx.shadowBlur = 12;
+            ctx.shadowColor = wolf.state === "warning"
+                ? "red" : "cyan";
+
+            ctx.fillStyle = wolf.state === "warning"
+                ? "#ff2222" : "#66ffff";
+
+            ctx.fillRect(-10, -8, 7, 4);
+            ctx.fillRect(5, -8, 7, 4);
+
+            ctx.restore();
+            continue;
+        }
+
+        ctx.scale(wolf.direction, 1);
+
+        // Animated running legs
+        const dashing = (300 - wolf.timer) % 180 < 60;
+
+const run = dashing
+    ? Math.sin(performance.now() / 65) * 9
+    : 0;
+
+        ctx.strokeStyle = "#7898ad";
+        ctx.lineWidth = 7;
+        ctx.lineCap = "round";
+
+        for (let i = 0; i < 4; i++) {
+            const x = -20 + i * 12;
+            ctx.beginPath();
+            ctx.moveTo(x, 5);
+            ctx.lineTo(x + run * (i % 2 ? 1 : -1), 17);
+            ctx.stroke();
+        }
+
+        // Bushy tail
+        ctx.fillStyle = "#a4c7db";
+        ctx.beginPath();
+        ctx.moveTo(-23, -5);
+        ctx.lineTo(-43, -23);
+        ctx.lineTo(-36, 2);
+        ctx.lineTo(-23, 8);
+        ctx.fill();
+
+        // Wolf body
+        ctx.fillStyle = "#b9d8e8";
+        ctx.beginPath();
+        ctx.ellipse(-5, 0, 26, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Head and snout
+        ctx.fillStyle = "#d9f3ff";
+        ctx.beginPath();
+        ctx.moveTo(8, -9);
+        ctx.lineTo(15, -20);
+        ctx.lineTo(27, -16);
+        ctx.lineTo(39, -3);
+        ctx.lineTo(36, 5);
+        ctx.lineTo(17, 8);
+        ctx.closePath();
+        ctx.fill();
+
+        // Pointed ears
+        ctx.beginPath();
+        ctx.moveTo(10, -14);
+        ctx.lineTo(10, -29);
+        ctx.lineTo(22, -17);
+        ctx.lineTo(25, -28);
+        ctx.lineTo(29, -13);
+        ctx.closePath();
+        ctx.fill();
+
+        // Black nose
+        ctx.fillStyle = "#07121c";
+        ctx.fillRect(34, -5, 6, 5);
+
+        // Sharp teeth
+        ctx.fillStyle = "white";
+        ctx.beginPath();
+        ctx.moveTo(25, 3);
+        ctx.lineTo(29, 11);
+        ctx.lineTo(32, 3);
+        ctx.fill();
+
+        // Glowing red eye
+        ctx.shadowColor = "red";
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = "#ff2222";
+        ctx.fillRect(23, -13, 6, 4);
+
+        ctx.restore();
+    }
+}
+// WORLD 2 - LEVEL 10: THE FROZEN FOREST
+function loadLevel10() {
+    loadLevel8();
+
+    currentLevel = 10;
+    iceWolves = [];
+
+spawnIceWolf(600);
+spawnIceWolf(1500);
+spawnIceWolf(1900);
+spawnIceWolf(2700);
+spawnIceWolf(3800);
+spawnIceWolf(4200);
+    worldWidth = 4500;
+
+    finishFlag.x = 4350;
+    finishFlag.y = 340;
+
+    platforms = [
+        // Snow-covered forest floor
+        { x: 0, y: 410, width: 1000, height: 40 },
+        { x: 1150, y: 410, width: 950, height: 40 },
+        { x: 2250, y: 410, width: 950, height: 40 },
+        { x: 3350, y: 410, width: 1150, height: 40 },
+
+        // Safe platforms above the wolves
+        { x: 350, y: 320, width: 160, height: 20 },
+        { x: 750, y: 340, width: 160, height: 20 },
+        { x: 1400, y: 320, width: 160, height: 20 },
+        { x: 1800, y: 300, width: 160, height: 20 },
+        { x: 2500, y: 320, width: 160, height: 20 },
+        { x: 2900, y: 300, width: 160, height: 20 },
+        { x: 3600, y: 320, width: 160, height: 20 },
+        { x: 4000, y: 340, width: 160, height: 20 }
+    ];
+
+    slips = [];
+
+    coins = [
+        { x: 430, y: 260, collected: false },
+        { x: 830, y: 240, collected: false },
+        { x: 1050, y: 300, collected: false },
+        { x: 1480, y: 260, collected: false },
+        { x: 1880, y: 230, collected: false },
+        { x: 2180, y: 300, collected: false },
+        { x: 2580, y: 260, collected: false },
+        { x: 2980, y: 240, collected: false },
+        { x: 3680, y: 260, collected: false },
+        { x: 4080, y: 230, collected: false }
+    ];
+
+    player.x = 60;
+    player.y = 300;
+    player.velocityY = 0;
+    player.jumping = true;
+}
+// WORLD 2 - LEVEL 11: THE FORGOTTEN ICE CAVE
+function loadLevel11() {
+    loadLevel8();
+
+    currentLevel = 11;
+    fallingIcicles = [];
+icicleWarnings = [];
+icicleTimer = 0;
+    worldWidth = 4800;
+
+    finishFlag.x = 4650;
+    finishFlag.y = 340;
+
+    platforms = [
+        { x: 0, y: 410, width: 4800, height: 40 },
+
+        { x: 450, y: 340, width: 160, height: 20 },
+        { x: 900, y: 340, width: 160, height: 20 },
+        { x: 1350, y: 340, width: 160, height: 20 },
+        { x: 1800, y: 340, width: 160, height: 20 },
+        { x: 2250, y: 340, width: 160, height: 20 },
+        { x: 2700, y: 340, width: 160, height: 20 },
+        { x: 3150, y: 340, width: 160, height: 20 },
+        { x: 3600, y: 340, width: 160, height: 20 },
+        { x: 4050, y: 340, width: 160, height: 20 }
+    ];
+
+    spikes = [];
+    slips = [];
+
+    spawnSlip(750, 410);
+    spawnSlip(1200, 410);
+    spawnSlip(2100, 410);
+    spawnSlip(3000, 410);
+    spawnSlip(3900, 410);
+    spawnSlip(4400, 410);
+
+    coins = [];
+
+    for (let i = 0; i < 9; i++) {
+        coins.push({
+            x: 530 + i * 450,
+            y: 285,
+            collected: false
+        });
+    }
+
+    coins.push({
+        x: 4500,
+        y: 350,
+        collected: false
+    });
+
+    player.x = 60;
+    player.y = 300;
+    player.velocityY = 0;
+    player.jumping = true;
+}
+// WORLD 2 FINALE - THE AVALANCHE
+let avalancheStage = "ravine";
+let avalancheTimer = 0;
+let avalancheSnow = [];
+
+let spaceRayUnlocked = false;
+let arenaHearts = 3;
+let arenaCheckpoint = 0;
+let arenaWave = 0;
+function updateAvalanche() {
+    if (currentLevel !== 12) return;
+
+    // Trigger the avalanche
+    if (avalancheStage === "ravine" && player.x > 2100) {
+        avalancheStage = "avalanche";
+        avalancheTimer = 0;
+        avalancheSnow = [];
+
+        slips = [];
+        iceWolves = [];
+    }
+
+    if (avalancheStage === "avalanche") {
+        avalancheTimer++;
+
+        // Create flying snow and ice
+        for (let i = 0; i < 12; i++) {
+            avalancheSnow.push({
+                x: Math.random() * canvas.width - 300,
+                y: Math.random() * canvas.height - 200,
+                size: 10 + Math.random() * 40,
+                speed: 8 + Math.random() * 12
+            });
+        }
+
+        for (const snow of avalancheSnow) {
+            snow.x += snow.speed;
+            snow.y += snow.speed * 0.5;
+        }
+
+        avalancheSnow = avalancheSnow.filter(snow =>
+            snow.x < canvas.width + 100 &&
+            snow.y < canvas.height + 100
+        );
+
+        // Enter the hidden arena
+        if (avalancheTimer >= 180) {
+            avalancheStage = "arena";
+
+            worldWidth = canvas.width;
+            cameraX = 0;
+
+            platforms = [
+                {
+                    x: 0,
+                    y: 410,
+                    width: canvas.width,
+                    height: 40
+                },
+                { x: 150, y: 320, width: 150, height: 20 },
+                { x: 500, y: 320, width: 150, height: 20 }
+            ];
+
+            player.x = 80;
+            player.y = 300;
+            player.velocityY = 0;
+            player.jumping = true;
+
+            spaceRayUnlocked = true;
+            arenaHearts = 3;
+            arenaCheckpoint = 1;
+            arenaWave = 0;
+
+            avalancheSnow = [];
+        }
+    }
+}
+let arenaInvincibility = 0;
+
+function hurtArenaPlayer() {
+    if (currentLevel !== 12) return;
+    if (avalancheStage !== "arena") return;
+    if (arenaInvincibility > 0) return;
+
+    arenaHearts--;
+    arenaInvincibility = 120;
+
+    if (arenaHearts <= 0) {
+        arenaRestartPending = true;
+    }
+}
+
+function restartArenaCheckpoint() {
+    arenaHearts = 3;
+    arenaInvincibility = 120;
+
+    player.x = 80;
+    player.y = 300;
+    player.velocityY = 0;
+    player.jumping = true;
+
+    arenaEnemies = [];
+    arenaWaveActive = false;
+    arenaWaveTimer = 120;
+
+    rayShots = [];
+    rayCooldown = 0;
+
+    arenaWave = arenaCheckpoint === 2 ? 5 : 0;
+    // Reset the Ice Giant battle
+iceGiant = null;
+giantSnowballs = [];
+giantFists = [];
+giantShards = [];
+giantAttackTimer = 0;
+
+fallingIcicles = [];
+icicleWarnings = [];
+icicleTimer = 0;
+}
+// SPACE RAY WEAPON
+let rayShots = [];
+let rayCooldown = 0;
+let rayFiring = false;
+let rayMouseX = 0;
+let rayMouseY = 0;
+
+canvas.addEventListener("mousemove", e => {
+    const rect = canvas.getBoundingClientRect();
+
+    rayMouseX = (e.clientX - rect.left) *
+        canvas.width / rect.width;
+
+    rayMouseY = (e.clientY - rect.top) *
+        canvas.height / rect.height;
+});
+
+canvas.addEventListener("mousedown", e => {
+    if (e.button === 0) rayFiring = true;
+});
+
+window.addEventListener("mouseup", () => {
+    rayFiring = false;
+});
+
+window.addEventListener("blur", () => {
+    rayFiring = false;
+});
+
+function updateSpaceRay() {
+    if (currentLevel !== 12 ||
+        avalancheStage !== "arena" ||
+        !spaceRayUnlocked) return;
+
+    if (rayCooldown > 0) rayCooldown--;
+
+    if (rayFiring && rayCooldown <= 0) {
+        const x = player.x + player.width / 2;
+        const y = player.y + player.height / 2;
+
+        const angle = Math.atan2(
+            rayMouseY - y,
+            rayMouseX + cameraX - x
+        );
+
+        rayShots.push({
+            x: x,
+            y: y,
+            vx: Math.cos(angle) * 14,
+            vy: Math.sin(angle) * 14,
+            damage: 10
+        });
+
+        rayCooldown = 45;
+    }
+
+    for (const shot of rayShots) {
+        shot.x += shot.vx;
+        shot.y += shot.vy;
+    }
+
+    rayShots = rayShots.filter(shot =>
+        shot.x >= 0 &&
+        shot.x <= worldWidth &&
+        shot.y >= 0 &&
+        shot.y <= canvas.height
+    );
+}
+function drawSpaceRay() {
+    if (currentLevel !== 12 ||
+        avalancheStage !== "arena" ||
+        !spaceRayUnlocked) return;
+
+    ctx.save();
+
+    const x = player.x + player.width / 2 - cameraX;
+    const y = player.y + player.height / 2;
+
+    const angle = Math.atan2(
+        rayMouseY - y,
+        rayMouseX - x
+    );
+
+    // Draw the Space Ray gun
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+
+    // Handle
+    ctx.fillStyle = "#536b80";
+    ctx.fillRect(5, 0, 8, 15);
+
+    // Main weapon
+    ctx.fillStyle = "#a8c4d8";
+    ctx.fillRect(0, -7, 30, 14);
+
+    // Energy chamber
+    ctx.fillStyle = "#00eeff";
+    ctx.fillRect(8, -4, 15, 8);
+
+    // Glowing barrel
+    ctx.fillStyle = "#aaffff";
+    ctx.fillRect(28, -5, 8, 10);
+
+    ctx.restore();
+
+    // Draw energy blasts
+    for (const shot of rayShots) {
+        ctx.strokeStyle = "#00eeff";
+        ctx.lineWidth = 6;
+
+        ctx.beginPath();
+        ctx.moveTo(shot.x - cameraX, shot.y);
+        ctx.lineTo(
+            shot.x - cameraX - shot.vx,
+            shot.y - shot.vy
+        );
+        ctx.stroke();
+
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+    }
+
+    ctx.restore();
+}
+// ARENA ENEMY RUSH
+let arenaEnemies = [];
+let arenaWaveTimer = 120;
+let arenaWaveActive = false;
+
+function spawnArenaEnemy(name, x, health, speed, width, height) {
+    arenaEnemies.push({
+        name: name,
+        x: x,
+        y: 410 - height,
+        width: width,
+        height: height,
+        health: health,
+        maxHealth: health,
+        speed: speed,
+        direction: -1,
+        flashTimer: 0,
+        timer: 0
+    });
+}
+
+function spawnArenaWave() {
+    arenaEnemies = [];
+
+    // WAVE 1 - ZORP
+    if (arenaWave === 0) {
+        spawnArenaEnemy("Zorp", 650, 30, 2, alien.width, alien.height);
+    }
+
+    // WAVE 2 - CORP (NO COINS)
+    else if (arenaWave === 1) {
+        spawnArenaEnemy("Corp", 650, 50, 3, corp.width, corp.height);
+    }
+
+    // WAVE 3 - BORP
+    else if (arenaWave === 2) {
+        spawnArenaEnemy("Borp", 650, 4, 2, borp.width, borp.height);
+    }
+
+    // WAVE 4 - SLIPS
+    else if (arenaWave === 3) {
+        spawnArenaEnemy("Slip", 500, 30, 5, 44, 24);
+spawnArenaEnemy("Slip", 700, 30, 5, 44, 24);
+    }
+
+    // WAVE 5 - ICE WOLF
+    else if (arenaWave === 4) {
+        spawnArenaEnemy("Ice Wolf", 650, 80, 6.5, 65, 40);
+    }
+
+    arenaWaveActive = true;
+}
+function updateArenaEnemies() {
+    if (currentLevel !== 12 ||
+        avalancheStage !== "arena") return;
+
+    // Ice Giant will have its own battle system
+    if (arenaWave >= 5) return;
+
+    // Wait before spawning the next wave
+    if (!arenaWaveActive) {
+        arenaWaveTimer--;
+
+        if (arenaWaveTimer <= 0) {
+            spawnArenaWave();
+        }
+
+        return;
+    }
+
+    for (const enemy of arenaEnemies) {
+        enemy.timer++;
+
+        if (enemy.flashTimer > 0) {
+            enemy.flashTimer--;
+        }
+
+        enemy.direction = player.x > enemy.x ? 1 : -1;
+
+        let moving = true;
+
+        // Ice Wolf dash and rest pattern
+        if (enemy.name === "Ice Wolf") {
+            moving = enemy.timer % 180 < 60;
+        }
+
+        // Move toward Captain Pixel
+        if (moving) {
+            enemy.x += enemy.direction * enemy.speed;
+        }
+
+        enemy.x = Math.max(20, Math.min(
+            worldWidth - enemy.width - 20,
+            enemy.x
+        ));
+
+        // Space Ray damage
+        for (const shot of rayShots) {
+    if (enemy.name === "Borp") continue;
+    if (shot.used) continue;
+
+            if (
+                shot.x > enemy.x &&
+                shot.x < enemy.x + enemy.width &&
+                shot.y > enemy.y &&
+                shot.y < enemy.y + enemy.height
+            ) {
+                enemy.health -= shot.damage;
+                enemy.flashTimer = 6;
+                shot.used = true;
+            }
+        }
+// BORP STOMP ATTACK
+if (
+    enemy.name === "Borp" &&
+    enemy.health > 0 &&
+    enemy.flashTimer <= 0 &&
+    player.velocityY > 0 &&
+    player.x + player.width > enemy.x &&
+    player.x < enemy.x + enemy.width &&
+    player.y + player.height >= enemy.y &&
+    player.y + player.height <= enemy.y + 25
+) {
+    enemy.health--;
+    enemy.flashTimer = 15;
+
+    player.y = enemy.y - player.height;
+    player.velocityY = -12;
+    player.jumping = true;
+
+    continue;
+}
+        // Enemy contact damage
+        if (
+            enemy.health > 0 &&
+            player.x < enemy.x + enemy.width &&
+            player.x + player.width > enemy.x &&
+            player.y < enemy.y + enemy.height &&
+            player.y + player.height > enemy.y
+        ) {
+            hurtArenaPlayer();
+        }
+    }
+
+    rayShots = rayShots.filter(shot => !shot.used);
+
+    arenaEnemies = arenaEnemies.filter(
+        enemy => enemy.health > 0
+    );
+
+    // Wave completed
+    if (arenaEnemies.length === 0 && arenaWaveActive) {
+        arenaWave++;
+        arenaWaveActive = false;
+        arenaWaveTimer = 120;
+
+        // Checkpoint before the Ice Giant
+        if (arenaWave === 5) {
+            arenaCheckpoint = 2;
+            arenaHearts = 3;
+            rayShots = [];
+        }
+    }
+}
+function drawArenaEnemies(drawZorp, drawCorp, drawBorp) {
+    if (currentLevel !== 12 ||
+        avalancheStage !== "arena") return;
+
+    for (const enemy of arenaEnemies) {
+        ctx.save();
+
+        if (enemy.flashTimer > 0) {
+            ctx.globalAlpha = 0.5;
+        }
+
+        if (enemy.name === "Zorp") {
+            drawZorp(enemy);
+        }
+
+        else if (enemy.name === "Corp") {
+            drawCorp(enemy);
+        }
+
+        else if (enemy.name === "Borp") {
+            drawBorp(enemy);
+        }
+else if (enemy.name === "Ice Wolf") {
+    const originalWolves = iceWolves;
+
+    iceWolves = [{
+        ...enemy,
+        state: "chasing",
+        timer: 300 - enemy.timer % 180
+    }];
+
+    drawIceWolves();
+
+    iceWolves = originalWolves;
+}
+        else if (enemy.name === "Slip") {
+    const originalSlips = slips;
+
+    slips = [enemy];
+
+    drawSlips();
+
+    slips = originalSlips;
+}
+
+        ctx.restore();
+
+        // Enemy health bar
+        const x = enemy.x - cameraX;
+
+        ctx.fillStyle = "#331111";
+        ctx.fillRect(x, enemy.y - 15, enemy.width, 7);
+
+        ctx.fillStyle = "#ff3333";
+        ctx.fillRect(
+            x,
+            enemy.y - 15,
+            enemy.width * enemy.health / enemy.maxHealth,
+            7
+        );
+    }
+
+    // Wave counter
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.font = "bold 24px Arial";
+    ctx.fillStyle = "#ffffff";
+
+    ctx.fillText(
+        "WAVE " + Math.min(arenaWave + 1, 6) + " / 6",
+        canvas.width / 2,
+        85
+    );
+
+    ctx.restore();
+}
+function startIceGiantMusic() {
+    const music = document.getElementById("backgroundMusic");
+
+    const wasPlaying = !music.paused;
+
+    music.pause();
+    music.src = "audio/ice-giant-boss.wav";
+    music.loop = true;
+    music.currentTime = 0;
+
+    if (wasPlaying) {
+        music.play().catch(() => {});
+    }
+}
+// WORLD 2 FINAL BOSS - THE ICE GIANT
+let iceGiant = null;
+let arenaRestartPending = false;
+let giantSnowballs = [];
+let giantFists = [];
+let giantShards = [];
+let giantAttackTimer = 0;
+
+function spawnIceGiant() {
+    iceGiant = {
+        x: canvas.width - 240,
+        y: 190,
+        width: 180,
+        height: 220,
+        health: 300,
+        maxHealth: 300,
+        phase: 1,
+        direction: -1,
+        flashTimer: 0
+    };
+
+    giantSnowballs = [];
+    giantFists = [];
+    giantShards = [];
+    giantAttackTimer = 0;
+
+    startIceGiantMusic();
+}
+function drawIceGiant() {
+    if (currentLevel !== 12 || !iceGiant) return;
+
+    ctx.save();
+
+    ctx.translate(
+        iceGiant.x - cameraX,
+        iceGiant.y
+    );
+
+    const ice = ctx.createLinearGradient(0, 0, 180, 220);
+    ice.addColorStop(0, "#d5faff");
+    ice.addColorStop(0.5, "#65bddd");
+    ice.addColorStop(1, "#245a85");
+
+    ctx.fillStyle = ice;
+    ctx.strokeStyle = "#163c60";
+    ctx.lineWidth = 4;
+
+    // Giant legs
+    ctx.fillRect(35, 145, 45, 75);
+    ctx.strokeRect(35, 145, 45, 75);
+
+    ctx.fillRect(100, 145, 45, 75);
+    ctx.strokeRect(100, 145, 45, 75);
+
+    // Massive armored body
+    ctx.fillRect(25, 65, 130, 100);
+    ctx.strokeRect(25, 65, 130, 100);
+
+    // Shoulders
+    ctx.fillRect(0, 60, 45, 55);
+    ctx.fillRect(135, 60, 45, 55);
+
+    // Giant fists
+    ctx.fillRect(-10, 110, 50, 60);
+    ctx.strokeRect(-10, 110, 50, 60);
+
+    ctx.fillRect(140, 110, 50, 60);
+    ctx.strokeRect(140, 110, 50, 60);
+
+    // Head
+    ctx.fillRect(45, 5, 90, 70);
+    ctx.strokeRect(45, 5, 90, 70);
+
+    // Ice crown
+    ctx.beginPath();
+    ctx.moveTo(45, 10);
+    ctx.lineTo(55, -20);
+    ctx.lineTo(75, 5);
+    ctx.lineTo(90, -30);
+    ctx.lineTo(105, 5);
+    ctx.lineTo(125, -20);
+    ctx.lineTo(135, 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing eyes
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = iceGiant.phase === 1
+        ? "cyan" : "red";
+
+    ctx.fillStyle = iceGiant.phase === 1
+        ? "#00ffff" : "#ff3333";
+
+    ctx.fillRect(57, 30, 23, 12);
+    ctx.fillRect(100, 30, 23, 12);
+
+    ctx.shadowBlur = 0;
+
+    // Angry eyebrows
+    ctx.strokeStyle = "#163c60";
+    ctx.lineWidth = 6;
+
+    ctx.beginPath();
+    ctx.moveTo(53, 20);
+    ctx.lineTo(82, 30);
+    ctx.moveTo(127, 20);
+    ctx.lineTo(98, 30);
+    ctx.stroke();
+
+    // Mouth
+    ctx.fillStyle = "#163c60";
+    ctx.fillRect(70, 53, 40, 9);
+
+    // Glowing chest crystal
+    ctx.fillStyle = iceGiant.phase === 1
+        ? "#00ffff" : "#ff3333";
+
+    ctx.beginPath();
+    ctx.moveTo(90, 85);
+    ctx.lineTo(115, 115);
+    ctx.lineTo(90, 145);
+    ctx.lineTo(65, 115);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+
+    // Boss health bar
+    ctx.save();
+
+    ctx.fillStyle = "#111827";
+    ctx.fillRect(150, 115, 500, 22);
+
+    ctx.fillStyle = iceGiant.phase === 1
+        ? "#00bfff" : "#ff3333";
+
+    ctx.fillRect(
+        150, 115,
+        500 * iceGiant.health / iceGiant.maxHealth,
+        22
+    );
+
+    ctx.textAlign = "center";
+    ctx.font = "bold 22px Arial";
+    ctx.fillStyle = "white";
+
+    ctx.fillText(
+        "ICE GIANT - PHASE " + iceGiant.phase,
+        canvas.width / 2,
+        108
+    );
+
+    ctx.restore();
+}
+function updateGiantSnowballs() {
+    if (!iceGiant) return;
+
+    // Throw a snowball every 2 seconds
+    if (iceGiant.phase === 1 &&
+        giantAttackTimer % 120 === 0) {
+
+        const x = iceGiant.x + 20;
+        const y = iceGiant.y + 130;
+
+        const angle = Math.atan2(
+            player.y + player.height / 2 - y,
+            player.x + player.width / 2 - x
+        );
+
+        giantSnowballs.push({
+            x: x,
+            y: y,
+            vx: Math.cos(angle) * 5,
+            vy: Math.sin(angle) * 5,
+            radius: 22,
+            reflected: false,
+            destroyed: false
+        });
+    }
+
+    for (const ball of giantSnowballs) {
+        ball.x += ball.vx;
+        ball.y += ball.vy;
+
+        // Reflect snowballs with the Space Ray
+        if (!ball.reflected) {
+            for (const shot of rayShots) {
+                if (shot.used) continue;
+
+                if (Math.hypot(
+                    shot.x - ball.x,
+                    shot.y - ball.y
+                ) < ball.radius + 8) {
+
+                    ball.reflected = true;
+                    shot.used = true;
+
+                    const angle = Math.atan2(
+                        iceGiant.y + iceGiant.height / 2 - ball.y,
+                        iceGiant.x + iceGiant.width / 2 - ball.x
+                    );
+
+                    ball.vx = Math.cos(angle) * 12;
+                    ball.vy = Math.sin(angle) * 12;
+
+                    break;
+                }
+            }
+        }
+
+        // Reflected snowball hits the giant
+        if (ball.reflected) {
+            if (
+                ball.x > iceGiant.x &&
+                ball.x < iceGiant.x + iceGiant.width &&
+                ball.y > iceGiant.y &&
+                ball.y < iceGiant.y + iceGiant.height
+            ) {
+                iceGiant.health -= 50;
+                iceGiant.flashTimer = 10;
+                ball.destroyed = true;
+            }
+        }
+
+        // Snowball hits Captain Pixel
+        else if (
+            ball.x + ball.radius > player.x &&
+            ball.x - ball.radius < player.x + player.width &&
+            ball.y + ball.radius > player.y &&
+            ball.y - ball.radius < player.y + player.height
+        ) {
+            hurtArenaPlayer();
+            ball.destroyed = true;
+        }
+    }
+
+    giantSnowballs = giantSnowballs.filter(ball =>
+        !ball.destroyed &&
+        ball.x > -50 &&
+        ball.x < worldWidth + 50 &&
+        ball.y > -50 &&
+        ball.y < canvas.height + 50
+    );
+
+    rayShots = rayShots.filter(shot => !shot.used);
+}
+function drawGiantSnowballs() {
+    if (currentLevel !== 12 || !iceGiant) return;
+
+    ctx.save();
+
+    for (const ball of giantSnowballs) {
+        const x = ball.x - cameraX;
+        const y = ball.y;
+
+        ctx.shadowBlur = ball.reflected ? 15 : 0;
+        ctx.shadowColor = "#00ffff";
+
+        ctx.fillStyle = ball.reflected
+            ? "#66ffff" : "#ffffff";
+
+        ctx.strokeStyle = "#78b9df";
+        ctx.lineWidth = 3;
+
+        ctx.beginPath();
+        ctx.arc(x, y, ball.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Snowball texture
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#b4d8ed";
+
+        ctx.beginPath();
+        ctx.arc(x - 8, y - 5, 5, 0, Math.PI * 2);
+        ctx.arc(x + 7, y + 8, 4, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    ctx.restore();
+}
+function updateGiantFists() {
+    if (!iceGiant || iceGiant.phase !== 2) return;
+
+    // Launch a fist every 2 seconds
+    if (giantAttackTimer % 120 === 0) {
+        const x = iceGiant.x + 15;
+        const y = iceGiant.y + 140;
+
+        giantFists.push({
+            x: x,
+            y: y,
+            vx: player.x < x ? -9 : 9,
+            size: 50,
+            hitPlayer: false
+        });
+    }
+
+    for (const fist of giantFists) {
+        fist.x += fist.vx;
+
+        // Fist hits Captain Pixel
+        if (
+            !fist.hitPlayer &&
+            fist.x < player.x + player.width &&
+            fist.x + fist.size > player.x &&
+            fist.y < player.y + player.height &&
+            fist.y + fist.size > player.y
+        ) {
+            hurtArenaPlayer();
+            fist.hitPlayer = true;
+        }
+
+        // Fist explodes against the wall
+        if (
+            fist.x <= 20 ||
+            fist.x + fist.size >= worldWidth - 20
+        ) {
+            fist.destroyed = true;
+
+            // Explosion of 12 ice shards
+            for (let i = 0; i < 12; i++) {
+                const angle = i * Math.PI * 2 / 12;
+
+                giantShards.push({
+                    x: fist.x + fist.size / 2,
+                    y: fist.y + fist.size / 2,
+                    vx: Math.cos(angle) * 6,
+                    vy: Math.sin(angle) * 6,
+                    life: 150
+                });
+            }
+        }
+    }
+
+    giantFists = giantFists.filter(
+        fist => !fist.destroyed
+    );
+
+    // Flying ice shards
+    for (const shard of giantShards) {
+        shard.x += shard.vx;
+        shard.y += shard.vy;
+        shard.life--;
+
+        if (
+            shard.x > player.x &&
+            shard.x < player.x + player.width &&
+            shard.y > player.y &&
+            shard.y < player.y + player.height
+        ) {
+            hurtArenaPlayer();
+            shard.life = 0;
+        }
+    }
+
+    giantShards = giantShards.filter(shard =>
+        shard.life > 0 &&
+        shard.x > 0 &&
+        shard.x < worldWidth &&
+        shard.y > 0 &&
+        shard.y < canvas.height
+    );
+}
+function drawGiantFists() {
+    if (currentLevel !== 12 || !iceGiant) return;
+
+    ctx.save();
+
+    // Flying ice fists
+    for (const fist of giantFists) {
+        const x = fist.x - cameraX;
+        const y = fist.y;
+
+        ctx.fillStyle = "#8dd9f5";
+        ctx.strokeStyle = "#245a85";
+        ctx.lineWidth = 4;
+
+        ctx.fillRect(x, y, fist.size, fist.size);
+        ctx.strokeRect(x, y, fist.size, fist.size);
+
+        // Frozen knuckles
+        ctx.fillStyle = "#d5faff";
+
+        for (let i = 0; i < 4; i++) {
+            ctx.fillRect(x + 3 + i * 12, y + 5, 9, 18);
+        }
+
+        // Ice trail
+        ctx.fillStyle = "rgba(150,230,255,0.4)";
+
+        for (let i = 1; i <= 5; i++) {
+            ctx.fillRect(
+                x - fist.vx * i,
+                y + i * 4,
+                20,
+                40 - i * 5
+            );
+        }
+    }
+
+    // Sharp flying ice shards
+    for (const shard of giantShards) {
+        ctx.save();
+
+        ctx.translate(shard.x - cameraX, shard.y);
+        ctx.rotate(Math.atan2(shard.vy, shard.vx));
+
+        ctx.fillStyle = "#c5f5ff";
+        ctx.strokeStyle = "#489bc4";
+        ctx.lineWidth = 2;
+
+        ctx.beginPath();
+        ctx.moveTo(14, 0);
+        ctx.lineTo(-9, -5);
+        ctx.lineTo(-5, 0);
+        ctx.lineTo(-9, 5);
+        ctx.closePath();
+
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.restore();
+    }
+
+    ctx.restore();
+}
+function updateIceGiant() {
+    if (currentLevel !== 12 ||
+        avalancheStage !== "arena" ||
+        arenaWave !== 5) return;
+
+    if (!iceGiant) {
+        spawnIceGiant();
+    }
+
+    giantAttackTimer++;
+
+    if (iceGiant.flashTimer > 0) {
+        iceGiant.flashTimer--;
+    }
+
+    // PHASE 1 - SNOWBALL ASSAULT
+    if (iceGiant.phase === 1) {
+        updateGiantSnowballs();
+    }
+
+    // PHASE 2 - FROZEN FURY
+    if (iceGiant.phase === 2) {
+        updateGiantFists();
+        updateIcicles();
+    }
+
+    // Space Ray damage
+    for (const shot of rayShots) {
+        if (shot.used) continue;
+
+        if (
+            shot.x > iceGiant.x &&
+            shot.x < iceGiant.x + iceGiant.width &&
+            shot.y > iceGiant.y &&
+            shot.y < iceGiant.y + iceGiant.height
+        ) {
+            iceGiant.health -= shot.damage;
+            iceGiant.flashTimer = 6;
+            shot.used = true;
+        }
+    }
+
+    rayShots = rayShots.filter(shot => !shot.used);
+
+    // PHASE TRANSITION
+    if (iceGiant.health <= 0) {
+        if (iceGiant.phase === 1) {
+            iceGiant.phase = 2;
+            iceGiant.health = 500;
+            iceGiant.maxHealth = 500;
+
+            giantAttackTimer = 0;
+            giantSnowballs = [];
+            giantFists = [];
+            giantShards = [];
+
+            fallingIcicles = [];
+            icicleWarnings = [];
+            icicleTimer = 0;
+
+            arenaHearts = 3;
+            arenaInvincibility = 120;
+        }
+
+        // ICE GIANT DEFEATED
+        else {
+            iceGiant = null;
+
+            giantSnowballs = [];
+            giantFists = [];
+            giantShards = [];
+            fallingIcicles = [];
+            icicleWarnings = [];
+            rayShots = [];
+
+            arenaWave = 6;
+            gameWon = true;
+
+            document.getElementById(
+                "backgroundMusic"
+            ).pause();
+        }
+    }
+}
+function loadLevel12() {
+iceGiant = null;
+giantSnowballs = [];
+giantFists = [];
+giantShards = [];
+giantAttackTimer = 0;
+    loadLevel11();
+
+    currentLevel = 12;
+    worldWidth = 2400;
+
+    avalancheStage = "ravine";
+    avalancheTimer = 0;
+    avalancheSnow = [];
+
+    spaceRayUnlocked = false;
+    arenaHearts = 3;
+    arenaCheckpoint = 0;
+    arenaWave = 0;
+    arenaEnemies = [];
+arenaWaveActive = false;
+arenaWaveTimer = 120;
+arenaInvincibility = 0;
+rayShots = [];
+rayCooldown = 0;
+
+    finishFlag.x = 100000;
+
+    platforms = [
+        { x: 0, y: 410, width: 2400, height: 40 },
+
+        { x: 350, y: 340, width: 150, height: 20 },
+        { x: 750, y: 340, width: 150, height: 20 },
+        { x: 1150, y: 340, width: 150, height: 20 },
+        { x: 1550, y: 340, width: 150, height: 20 },
+        { x: 1950, y: 340, width: 150, height: 20 }
+    ];
+
+    coins = [];
+    spikes = [];
+    slips = [];
+    iceWolves = [];
+
+    spawnSlip(450, 410);
+    spawnSlip(1050, 410);
+    spawnSlip(1850, 410);
+
+    spawnIceWolf(800);
+    spawnIceWolf(1600);
+
+    player.x = 60;
+    player.y = 300;
+    player.velocityY = 0;
+    player.jumping = true;
+
+    cameraX = 0;
 }
 // Game loop
 // ROCKET PARKED ON THE FROZEN PLANET!
