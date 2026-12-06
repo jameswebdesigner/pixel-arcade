@@ -24,7 +24,9 @@ let gamePaused = false;
 // CAPTAIN PIXEL EXITS THE ROCKET!
 let captainExitingRocket = false;
 let captainExitStart = 0;
-
+// WORLD 3 - GEM CURRENCY
+let gems = 0;
+let gemTollPaid = false;
 // WORLD 2 - FROZEN PORTAL!
 let portalIceMelted = false;
 let portalFireBlasting = false;
@@ -79,10 +81,7 @@ if (gamePaused && !shopOpen) {
         mouseY >= canvas.height / 2 + 115 &&
         mouseY <= canvas.height / 2 + 155
     ) {
-        if (confirm("FULL RESET? This will erase your coins, costumes, and game progress!")) {
-            localStorage.removeItem("goldenPurchased");
-            location.reload();
-        }
+       fullResetGame();
         return;
     }
 }
@@ -181,13 +180,13 @@ if (developerMode && !event.repeat) {
 }
         // SECRET LEVEL SKIP!
         if (developerMode && key === "L") {
-    const input = prompt("DEVELOPER MODE\nEnter level number (1-12):");
+    const input = prompt("DEVELOPER MODE\nEnter level number (1-13):");
 
     if (input === null) return;
 
     const level = Number(input);
 
-    if (!Number.isInteger(level) || level < 1 || level > 12) {
+    if (!Number.isInteger(level) || level < 1 || level > 13) {
         alert("Invalid level number!");
         return;
     }
@@ -209,6 +208,7 @@ if (developerMode && !event.repeat) {
             if (level === 10) loadLevel10();
             if (level === 11) loadLevel11();
             if (level === 12) loadLevel12();
+            if (level === 13) loadLevel13();
             // Resume gameplay after skipping
             gamePaused = false;
             gameWon = false;
@@ -385,6 +385,15 @@ function spawnSlip(x, floorY) {
 function drawSlips() {
 
     function drawSlip(slip) {
+        // CREATURE RESEARCH DISCOVERY
+const slipDiscoveryDistance = Math.hypot(
+    player.x - slip.x,
+    player.y - slip.y
+);
+
+if (slipDiscoveryDistance < 180 && !developerMode) {
+    discoverCreature("slip");
+}
         ctx.save();
 
         ctx.translate(
@@ -557,7 +566,30 @@ dying: false,
     });
 }
 function update() {
+    // Automatically save newly unlocked levels
+if (!developerMode) {
+    if (currentLevel > gameProgress.highestLevel) {
+        let world = 1;
+
+        if (currentLevel >= 13) {
+            world = 3;
+        } else if (currentLevel >= 8) {
+            world = 2;
+        }
+
+        unlockLevel(currentLevel, world);
+    }
+}
     if (gameWon) return;
+    if (currentLevel === 13) {
+    updateLavaPools();
+    if (!gameProgress.tabletUnlocked &&
+    player.x + player.width > buriedTablet.x + 45) {
+
+    player.x =
+        buriedTablet.x + 45 - player.width;
+}
+}
     if (arenaInvincibility > 0) {
     arenaInvincibility--;
 }
@@ -697,7 +729,7 @@ if (
         facingRight = false;
     }
 // SOLID PORTAL ICE COLLISION
-if (currentLevel >= 7 && !portalIceMelted) {
+if (currentLevel >= 7 && currentLevel < 13 && !portalIceMelted) {
 
     const iceLeft = finishFlag.x - 45;
     const iceRight = finishFlag.x + 55;
@@ -723,7 +755,7 @@ if (currentLevel >= 7 && !portalIceMelted) {
     player.velocityY += gravity;
     player.y += player.velocityY;
 // VERTICAL ICE COLLISION
-if (currentLevel >= 7 && !portalIceMelted) {
+if (currentLevel >= 7 && currentLevel < 13 && !portalIceMelted) {
 
     const iceLeft = finishFlag.x - 45;
     const iceRight = finishFlag.x + 55;
@@ -792,8 +824,13 @@ if (coin.collected || coin.hidden) continue;
 
     if (distanceX ** 2 + distanceY ** 2 < 15 ** 2) {
         coin.collected = true;
-        score += 1;
-        shopCoins += 1;
+
+if (currentLevel >= 13) {
+    gems += 1;
+} else {
+    score += 1;
+    shopCoins += 1;
+}
     }
 }
 
@@ -907,7 +944,7 @@ const allCoinsCollected = coins.every(
 // CHECK IF PLAYER REACHES THE FINISH FLAG
 
 if (
-    allCoinsCollected &&
+    (currentLevel >= 13 ? gemTollPaid : allCoinsCollected) &&
     player.x < finishFlag.x + finishFlag.width &&
     player.x + player.width > finishFlag.x &&
     player.y < finishFlag.y + finishFlag.height &&
@@ -918,8 +955,10 @@ if (
 if (!portalTraveling) {
     portalTraveling = true;
     portalTravelStart = performance.now();
+    if (currentLevel < 13) {
     score += 10;
     shopCoins += 10;
+}
 }
 
     
@@ -963,6 +1002,11 @@ else if (currentLevel === 10) {
 }
 else if (currentLevel === 11) {
     loadLevel12();
+}
+else if (currentLevel === 13) {
+    portalTraveling = false;
+    portalTravelStart = null;
+    gameWon = true;
 }
 
 
@@ -1227,8 +1271,80 @@ if (currentLevel >= 7) {
     ctx.beginPath();
     ctx.arc(planetX - 20, planetY + 30, 8, 0, Math.PI * 2);
     ctx.fill();
+    // WORLD 3 - VOLCANIC WASTELAND
+if (currentLevel >= 13) {
+
+    // Fiery atmosphere
+    const lavaSky = ctx.createLinearGradient(
+        0, 0, 0, canvas.height
+    );
+
+    lavaSky.addColorStop(0, "#180b19");
+    lavaSky.addColorStop(0.5, "#70251b");
+    lavaSky.addColorStop(1, "#e86b20");
+
+    ctx.fillStyle = lavaSky;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Distant volcanoes
+    for (let i = 0; i < 20; i++) {
+        const x = i * 380 - cameraX * 0.15;
+        const peak = 100 + (i % 3) * 55;
+
+        ctx.fillStyle = "#391c24";
+
+        ctx.beginPath();
+        ctx.moveTo(x - 200, 410);
+        ctx.lineTo(x - 30, peak);
+        ctx.lineTo(x + 30, peak);
+        ctx.lineTo(x + 220, 410);
+        ctx.closePath();
+        ctx.fill();
+
+        // Glowing lava flowing down volcanoes
+        ctx.strokeStyle = "#ff581c";
+        ctx.lineWidth = 7;
+
+        ctx.beginPath();
+        ctx.moveTo(x, peak);
+        ctx.lineTo(x + 20, peak + 60);
+        ctx.lineTo(x + 10, peak + 110);
+        ctx.lineTo(x + 65, peak + 190);
+        ctx.stroke();
+    }
+
+    // Foreground mountains
+    ctx.fillStyle = "#281820";
+
+    for (let i = 0; i < 25; i++) {
+        const x = i * 260 - cameraX * 0.35;
+
+        ctx.beginPath();
+        ctx.moveTo(x - 150, 410);
+        ctx.lineTo(x, 230 + (i % 3) * 30);
+        ctx.lineTo(x + 160, 410);
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    // Floating hot embers
+    for (let i = 0; i < 65; i++) {
+        const x = (
+            i * 137 + performance.now() * 0.025
+        ) % canvas.width;
+
+        const y = canvas.height - (
+            i * 79 + performance.now() * 0.045
+        ) % canvas.height;
+
+        ctx.fillStyle = i % 2 === 0 ?
+            "#ff9933" : "#ffdd66";
+
+        ctx.fillRect(x, y, 3, 3);
+    }
+}
 // WORLD 2 - DISTANT FROZEN MOUNTAINS!
-if (currentLevel === 12 && avalancheStage === "arena") {
+else if (currentLevel === 12 && avalancheStage === "arena") {
     ctx.save();
 
     // Underground arena background
@@ -1628,10 +1744,57 @@ if (currentLevel === 12 && avalancheStage === "arena") {
 
 ctx.save();
 ctx.translate(-cameraX, 0);
-
-    
+drawLavaPools();
+drawLavaFireballs();
+drawBuriedTablet();
+drawResearchBases();
+drawAstronauts();
     // GLOWING SPACE PLATFORMS!
     for (const platform of platforms) {
+        // WORLD 3 - VOLCANIC ROCK PLATFORMS
+if (currentLevel >= 13) {
+    ctx.save();
+
+    // Dark volcanic rock
+    ctx.fillStyle = "#29232a";
+    ctx.fillRect(
+        platform.x,
+        platform.y,
+        platform.width,
+        platform.height
+    );
+
+    // Rough rocky surface
+    ctx.fillStyle = "#514039";
+    ctx.fillRect(
+        platform.x,
+        platform.y,
+        platform.width,
+        6
+    );
+
+    // Glowing magma cracks
+    ctx.strokeStyle = "#ff5511";
+    ctx.shadowColor = "#ff6600";
+    ctx.shadowBlur = 8;
+    ctx.lineWidth = 2;
+
+    for (
+        let x = platform.x + 15;
+        x + 20 < platform.x + platform.width;
+        x += 65
+    ) {
+        ctx.beginPath();
+        ctx.moveTo(x, platform.y + 6);
+        ctx.lineTo(x + 12, platform.y + 14);
+        ctx.lineTo(x + 5, platform.y + 23);
+        ctx.lineTo(x + 20, platform.y + 32);
+        ctx.stroke();
+    }
+
+    ctx.restore();
+    continue;
+}
         ctx.save();
 
         // Electric blue glow
@@ -2002,7 +2165,62 @@ if (currentLevel === 7 && !rocketLandingPlaying) {
 }
 // Draw coins
 for (const coin of coins) {
-if (coin.collected || coin.hidden) continue;
+if (coin.collected || coin.hidden) continue;// WORLD 3 - RED VOLCANIC GEMS
+if (currentLevel >= 13) {
+    ctx.save();
+    ctx.translate(coin.x, coin.y);
+
+    // Red glow
+    ctx.shadowColor = "#ff2244";
+    ctx.shadowBlur = 15;
+
+    // Gem shape
+    ctx.fillStyle = "#dc163b";
+    ctx.beginPath();
+    ctx.moveTo(-9, -12);
+    ctx.lineTo(9, -12);
+    ctx.lineTo(16, -3);
+    ctx.lineTo(0, 16);
+    ctx.lineTo(-16, -3);
+    ctx.closePath();
+    ctx.fill();
+
+    // Gem outline
+    ctx.strokeStyle = "#ff9ba6";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+
+    // Bright upper facet
+    ctx.fillStyle = "#ff9ba6";
+    ctx.beginPath();
+    ctx.moveTo(-9, -12);
+    ctx.lineTo(9, -12);
+    ctx.lineTo(5, -3);
+    ctx.lineTo(-5, -3);
+    ctx.closePath();
+    ctx.fill();
+
+    // Dark right facet
+    ctx.fillStyle = "#a90b29";
+    ctx.beginPath();
+    ctx.moveTo(5, -3);
+    ctx.lineTo(16, -3);
+    ctx.lineTo(0, 16);
+    ctx.closePath();
+    ctx.fill();
+
+    // Sparkling highlight
+    ctx.fillStyle = "#ffffff";
+    ctx.globalAlpha =
+        0.5 + Math.sin(performance.now() / 200) * 0.5;
+
+    ctx.fillRect(-8, -9, 7, 2);
+
+    ctx.restore();
+    continue;
+}
 // FIRE ORB GLOW FOR WORLD 2!
 if (currentLevel >= 7) {
     ctx.shadowColor = "#FF4500";
@@ -2112,6 +2330,15 @@ ctx.fillRect(
     18,
     20
 );
+// CREATURE RESEARCH DISCOVERY
+const borpDiscoveryDistance = Math.hypot(
+    player.x - borp.x,
+    player.y - borp.y
+);
+
+if (borpDiscoveryDistance < 250 && !developerMode) {
+    discoverCreature("borp");
+}
 // BORP'S LITTLE ALIEN ANTENNAE!
 ctx.strokeStyle = "#3b7406";
 ctx.lineWidth = 5;
@@ -2240,7 +2467,7 @@ const portalProgress = currentLevel >= 7
         : 0;
     ctx.save();
 
-    if (!allCoinsCollected) {
+    if (currentLevel >= 13 ? !gemTollPaid : !allCoinsCollected) {
         // LOCKED: a jagged red crack in space
         ctx.strokeStyle = "#ff425e";
         ctx.lineWidth = 4;
@@ -2344,7 +2571,7 @@ if (portalTraveling) {
 ctx.restore(); // Stop moving the camera
 drawSlips();
 // WORLD 2 - GIANT ICE CRYSTAL TRAPPING THE PORTAL!
-if (currentLevel >= 7 && !portalIceMelted) {
+if (currentLevel >= 7 && currentLevel < 13 && !portalIceMelted) {
     ctx.save();
 
     const iceCenterX = finishFlag.x + 5 - cameraX;
@@ -2382,7 +2609,7 @@ ctx.translate(-iceCenterX, -(iceCenterY + 45));
     ctx.restore();
 }
 // WORLD 2 - CAPTAIN PIXEL'S FIRE BLAST!
-if (currentLevel >= 7 && portalFireBlasting) {
+if (currentLevel >= 7 && currentLevel < 13 && portalFireBlasting) {
     const fireTime = performance.now() - portalFireStart;
 
     if (fireTime < 800) {
@@ -2420,7 +2647,7 @@ if (currentLevel >= 7 && portalFireBlasting) {
 }
 }
 // WORLD 2 - FROZEN PORTAL INSTRUCTIONS!
-if (currentLevel >= 7 && !portalIceMelted) {
+if (currentLevel >= 7 && currentLevel < 13 && !portalIceMelted) {
     const distanceToPortal = Math.abs(
         (player.x + player.width / 2) - (finishFlag.x + 5)
     );
@@ -2442,6 +2669,24 @@ if (currentLevel >= 7 && !portalIceMelted) {
 
         ctx.restore();
     }
+}
+// WORLD 3 - PORTAL INSTRUCTIONS
+if (currentLevel >= 13) {
+    ctx.save();
+
+    ctx.textAlign = "center";
+    ctx.font = "bold 16px Arial";
+    ctx.fillStyle = gemTollPaid ? "#55FF88" : "#FFCC44";
+
+    ctx.fillText(
+        gemTollPaid
+            ? "PORTAL UNLOCKED!"
+            : "PAY THE EXIT GUARD 10 GEMS!",
+        canvas.width / 2,
+        115
+    );
+
+    ctx.restore();
 }
 // WORLD 2 - FIRE ORB TUTORIAL!
 if (currentLevel === 7 && !rocketLandingPlaying) {
@@ -2775,6 +3020,10 @@ ctx.translate(
     const dy = playerCenterY - alienCenterY;
 
     const distance = Math.hypot(dx, dy) || 1;
+    // CREATURE RESEARCH DISCOVERY
+if (distance < 180 && !developerMode) {
+    discoverCreature("zorp");
+}
 
     // Move pupils up to 2 pixels in that direction
     const eyeOffsetX = (dx / distance) * 2;
@@ -2907,6 +3156,10 @@ const corpSquish =
 
     // Calculate distance
     const distance = Math.hypot(dx, dy) || 1;
+    // CREATURE RESEARCH DISCOVERY
+if (distance < 180 && !developerMode) {
+    discoverCreature("corp");
+}
 
     // Move pupils toward the player
     const eyeOffsetX = (dx / distance) * 2;
@@ -3719,6 +3972,10 @@ function updateIceWolves() {
         const distance = player.x - wolf.x;
 
         // STALKING FROM THE FOREST
+        // CREATURE RESEARCH DISCOVERY
+if (Math.abs(distance) < 300 && !developerMode) {
+    discoverCreature("iceWolf");
+}
         if (wolf.state === "stalking") {
             if (Math.abs(distance) < 300) {
                 wolf.state = "warning";
@@ -4946,6 +5203,10 @@ function updateIceGiant() {
     if (!iceGiant) {
         spawnIceGiant();
     }
+    // CREATURE RESEARCH DISCOVERY
+if (iceGiant && !developerMode) {
+    discoverCreature("iceGiant");
+}
 
     giantAttackTimer++;
 
@@ -5004,6 +5265,9 @@ function updateIceGiant() {
 
         // ICE GIANT DEFEATED
         else {
+            if (!developerMode) {
+    completeWorld(2);
+}
             iceGiant = null;
 
             giantSnowballs = [];
@@ -5014,12 +5278,434 @@ function updateIceGiant() {
             rayShots = [];
 
             arenaWave = 6;
-            gameWon = true;
+gameWon = false;
+
+if (!developerMode) {
+    completeWorld(2);
+    unlockLevel(13, 3);
+}
+
+loadLevel13();
+rocketLandingPlaying = true;
+rocketLandingStart = performance.now();
 
             document.getElementById(
                 "backgroundMusic"
             ).pause();
         }
+    }
+}
+// PERMANENT SAVE SYSTEM
+
+const SAVE_KEY = "captainPixelSave";
+
+function createNewSave() {
+    return {
+        highestWorld: 1,
+        highestLevel: 1,
+        completedWorlds: [],
+        tabletUnlocked: false,
+        tabletName: "",
+        discoveredCreatures: [],
+        creatureComments: {}
+    };
+}
+
+function loadGameProgress() {
+    try {
+        const saved = localStorage.getItem(SAVE_KEY);
+
+        if (saved) {
+            return {
+                ...createNewSave(),
+                ...JSON.parse(saved)
+            };
+        }
+    } catch (error) {
+        console.warn("Unable to load save:", error);
+    }
+
+    return createNewSave();
+}
+
+let gameProgress = loadGameProgress();
+
+function saveGameProgress() {
+    localStorage.setItem(
+        SAVE_KEY,
+        JSON.stringify(gameProgress)
+    );
+}
+
+function unlockLevel(level, world) {
+    gameProgress.highestLevel = Math.max(
+        gameProgress.highestLevel, level
+    );
+
+    gameProgress.highestWorld = Math.max(
+        gameProgress.highestWorld, world
+    );
+
+    saveGameProgress();
+}
+
+function completeWorld(world) {
+    if (!gameProgress.completedWorlds.includes(world)) {
+        gameProgress.completedWorlds.push(world);
+    }
+
+    saveGameProgress();
+}
+function fullResetGame() {
+    const confirmed = confirm(
+        "FULL RESET\n\n" +
+        "This will erase all coins, costumes, " +
+        "unlocked worlds, levels, tablet data, " +
+        "creature discoveries and comments.\n\n" +
+        "Are you sure?"
+    );
+
+    if (!confirmed) return;
+
+    localStorage.removeItem("goldenPurchased");
+    localStorage.removeItem(SAVE_KEY);
+
+    location.reload();
+}   
+// GALAXY MAP SYSTEM
+
+let galaxyMapOpen = false;
+let selectedPlanet = 1;
+
+const galaxyPlanets = [
+    {
+        world: 1,
+        name: "World 1",
+        color: "#55cc66",
+        firstLevel: 1,
+        lastLevel: 7
+    },
+    {
+        world: 2,
+        name: "Ice Planet",
+        color: "#66ddff",
+        firstLevel: 8,
+        lastLevel: 12
+    },
+    {
+        world: 3,
+        name: "Lava Planet",
+        color: "#ff6622",
+        firstLevel: 13,
+        lastLevel: 13
+    }
+];
+window.addEventListener("keydown", (event) => {
+    const key = event.key.toLowerCase();
+
+    if (event.repeat) return;
+
+    if (key === "m") {
+        event.preventDefault();
+        toggleGalaxyMap();
+    } else if (key === "escape" && galaxyMapOpen) {
+        event.preventDefault();
+        galaxyMapOpen = false;
+    }
+}, true);
+function toggleGalaxyMap() {
+    galaxyMapOpen = !galaxyMapOpen;
+
+    if (galaxyMapOpen) {
+        selectedPlanet = gameProgress.highestWorld;
+    }
+}
+
+function isLevelUnlocked(level) {
+    return developerMode ||
+        level <= gameProgress.highestLevel;
+}
+canvas.addEventListener("click", (event) => {
+    if (!galaxyMapOpen) return;
+console.log("Galaxy Map clicked!");
+    const rect = canvas.getBoundingClientRect();
+
+    const x = (event.clientX - rect.left) *
+        canvas.width / rect.width;
+
+    const y = (event.clientY - rect.top) *
+        canvas.height / rect.height;
+
+    // PLANET SELECTION
+    for (let i = 0; i < galaxyPlanets.length; i++) {
+        const planet = galaxyPlanets[i];
+
+        const planetX = canvas.width * (i + 1) / 4;
+        const planetY = 140;
+
+        const distance = Math.hypot(
+            x - planetX,
+            y - planetY
+        );
+
+        if (distance <= 55) {
+            if (developerMode ||
+    planet.world <= gameProgress.highestWorld) {
+                selectedPlanet = planet.world;
+            }
+
+            return;
+        }
+    }
+
+    // LEVEL SELECTION
+    const planet = galaxyPlanets.find(
+        p => p.world === selectedPlanet
+    );
+
+    if (!planet) return;
+
+    const count =
+        planet.lastLevel - planet.firstLevel + 1;
+
+    const spacing = 75;
+
+    const startX =
+        canvas.width / 2 - (count * spacing) / 2;
+
+    for (let i = 0; i < count; i++) {
+        const level = planet.firstLevel + i;
+        const buttonX = startX + i * spacing;
+
+        if (
+            x >= buttonX &&
+            x <= buttonX + 65 &&
+            y >= 305 &&
+            y <= 360
+        ) {
+            if (isLevelUnlocked(level)) {
+                travelToLevel(level);
+            }
+
+            return;
+        }
+    }
+});
+function travelToLevel(level) {
+    if (!isLevelUnlocked(level)) return;
+if (level === 1) {
+    sessionStorage.setItem("pixelVisitLevel1", "true");
+    location.reload();
+    return;
+}
+    const loaders = [
+        null,
+        loadLevel2,
+        loadLevel3,
+        loadLevel4,
+        loadLevel5,
+        loadLevel6,
+        loadLevel7,
+        loadLevel8,
+        loadLevel9,
+        loadLevel10,
+        loadLevel11,
+        loadLevel12,
+        loadLevel13
+    ];
+
+    const loader = loaders[level - 1];
+
+    if (!loader) return;
+
+    galaxyMapOpen = false;
+    gameWon = false;
+
+    rayFiring = false;
+    rayShots = [];
+
+    iceGiant = null;
+    giantSnowballs = [];
+    giantFists = [];
+    giantShards = [];
+
+    loader();
+}
+function drawGalaxyMap() {
+    if (!galaxyMapOpen) return;
+
+    ctx.save();
+
+    // Space background
+    ctx.fillStyle = "#05091c";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Stars
+    for (let i = 0; i < 100; i++) {
+        const x = (i * 137) % canvas.width;
+        const y = (i * 79) % canvas.height;
+
+        ctx.globalAlpha =
+            0.5 + Math.sin(performance.now() / 500 + i) * 0.3;
+
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(x, y, 2, 2);
+    }
+
+    ctx.globalAlpha = 1;
+
+    // Title
+    ctx.textAlign = "center";
+    ctx.font = "bold 32px Arial";
+    ctx.fillStyle = "#88ddff";
+    ctx.fillText("GALAXY MAP", canvas.width / 2, 45);
+
+    // Draw planets
+    galaxyPlanets.forEach((planet, i) => {
+        const x = canvas.width * (i + 1) / 4;
+        const y = 140;
+
+        const unlocked =
+    developerMode ||
+    planet.world <= gameProgress.highestWorld;
+
+        // Hide undiscovered planets
+if (!unlocked) {
+    ctx.fillStyle = "#000000";
+    ctx.strokeStyle = "#333344";
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    ctx.arc(x, y, 45, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#777788";
+    ctx.font = "bold 28px Arial";
+    ctx.fillText("?", x, y + 10);
+
+    ctx.font = "bold 16px Arial";
+    ctx.fillText("???", x, y + 75);
+
+    ctx.font = "12px Arial";
+    ctx.fillText("UNDISCOVERED", x, y + 95);
+
+    return;
+}
+
+ctx.globalAlpha = 1;
+
+        ctx.shadowColor = planet.color;
+        ctx.shadowBlur = 20;
+
+        ctx.fillStyle = planet.color;
+        ctx.beginPath();
+        ctx.arc(x, y, 45, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+
+        // Selected planet ring
+        if (selectedPlanet === planet.world) {
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(x, y, 55, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        ctx.font = "bold 16px Arial";
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(planet.name, x, y + 75);
+
+        ctx.font = "12px Arial";
+
+        const completed =
+            gameProgress.completedWorlds.includes(planet.world);
+
+        ctx.fillStyle = completed ? "#66ff99" : "#aaaaaa";
+
+        ctx.fillText(
+            completed ? "COMPLETED" :
+            unlocked ? "UNLOCKED" : "LOCKED",
+            x,
+            y + 95
+        );
+
+        ctx.globalAlpha = 1;
+    });
+
+    // Level selection
+    const planet = galaxyPlanets.find(
+        p => p.world === selectedPlanet
+    );
+
+    if (planet) {
+        ctx.font = "bold 20px Arial";
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(
+            "SELECT LEVEL",
+            canvas.width / 2,
+            285
+        );
+
+        const count =
+            planet.lastLevel - planet.firstLevel + 1;
+
+        const spacing = 75;
+        const startX =
+            canvas.width / 2 - (count * spacing) / 2;
+
+        for (let i = 0; i < count; i++) {
+            const level = planet.firstLevel + i;
+            const x = startX + i * spacing;
+            const y = 305;
+
+            const unlocked = isLevelUnlocked(level);
+
+            ctx.fillStyle = unlocked ?
+                "#183b59" : "#222222";
+
+            ctx.fillRect(x, y, 65, 55);
+
+            ctx.strokeStyle = unlocked ?
+                planet.color : "#555555";
+
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x, y, 65, 55);
+
+            ctx.fillStyle = unlocked ?
+                "#ffffff" : "#777777";
+
+            ctx.font = "bold 22px Arial";
+
+            ctx.fillText(
+                unlocked ? level : "X",
+                x + 32.5,
+                y + 35
+            );
+        }
+    }
+
+    // Close instructions
+    ctx.font = "14px Arial";
+    ctx.fillStyle = "#aaaaaa";
+
+    ctx.fillText(
+        "PRESS M OR ESC TO CLOSE",
+        canvas.width / 2,
+        canvas.height - 20
+    );
+
+    ctx.restore();
+}
+function resumeSavedWorld() {
+    if (gameProgress.highestWorld === 3) {
+        loadLevel13();
+    } else if (gameProgress.highestWorld === 2) {
+        loadLevel8();
+    } else {
+        loadLevel1();
     }
 }
 function loadLevel12() {
@@ -5079,6 +5765,1026 @@ rayCooldown = 0;
 
     cameraX = 0;
 }
+// WORLD 3 - LAVA PLANET
+
+let lavaPools = [];
+let lavaFireballs = [];
+let lavaTimer = 0;
+function updateLavaPools() {
+    if (currentLevel !== 13) return;
+
+    lavaTimer++;
+
+    for (const pool of lavaPools) {
+
+        // Eruptions every 3 seconds
+        if ((lavaTimer + pool.x) % 180 === 0) {
+
+            for (let i = 0; i < 3; i++) {
+                lavaFireballs.push({
+                    x: pool.x + pool.width / 2,
+                    y: pool.y,
+                    vx: Math.random() * 6 - 3,
+                    vy: -9 - Math.random() * 5,
+                    radius: 10
+                });
+            }
+        }
+
+        // Touching lava
+        if (
+            player.x + player.width > pool.x &&
+            player.x < pool.x + pool.width &&
+            player.y + player.height > pool.y
+        ) {
+            lavaFireballs = [];
+            resetPlayer();
+            return;
+        }
+    }
+
+    // Move fireballs
+    for (const fireball of lavaFireballs) {
+        fireball.x += fireball.vx;
+        fireball.y += fireball.vy;
+
+        // Gravity
+        fireball.vy += 0.25;
+
+        // Fireball collision
+        if (
+            fireball.x + fireball.radius > player.x &&
+            fireball.x - fireball.radius <
+                player.x + player.width &&
+            fireball.y + fireball.radius > player.y &&
+            fireball.y - fireball.radius <
+                player.y + player.height
+        ) {
+            lavaFireballs = [];
+            resetPlayer();
+            return;
+        }
+    }
+
+    // Remove fallen fireballs
+    lavaFireballs = lavaFireballs.filter(
+        ball => ball.y < canvas.height + 30
+    );
+}
+function drawLavaFireballs() {
+    if (currentLevel !== 13) return;
+
+    ctx.save();
+
+    for (const ball of lavaFireballs) {
+
+        // Fiery particle trail
+        for (let i = 5; i >= 1; i--) {
+            ctx.globalAlpha = (6 - i) / 10;
+            ctx.fillStyle = "#ff6600";
+
+            ctx.beginPath();
+            ctx.arc(
+                ball.x - ball.vx * i,
+                ball.y - ball.vy * i,
+                ball.radius * (1 - i * 0.12),
+                0,
+                Math.PI * 2
+            );
+            ctx.fill();
+        }
+
+        ctx.globalAlpha = 1;
+
+        // Glowing fireball
+        ctx.shadowColor = "#ff5500";
+        ctx.shadowBlur = 20;
+
+        ctx.fillStyle = "#ff5500";
+        ctx.beginPath();
+        ctx.arc(
+            ball.x, ball.y,
+            ball.radius,
+            0, Math.PI * 2
+        );
+        ctx.fill();
+
+        // Yellow-hot center
+        ctx.fillStyle = "#ffdd44";
+        ctx.beginPath();
+        ctx.arc(
+            ball.x, ball.y,
+            ball.radius * 0.6,
+            0, Math.PI * 2
+        );
+        ctx.fill();
+    }
+
+    ctx.restore();
+}
+function drawLavaPools() {
+    if (currentLevel < 13) return;
+
+    ctx.save();
+
+    const time = performance.now() / 1000;
+
+    for (const pool of lavaPools) {
+        const x = pool.x;
+        const y = pool.y;
+
+        // Glowing liquid magma
+        const lava = ctx.createLinearGradient(
+            0, y, 0, y + 60
+        );
+
+        lava.addColorStop(0, "#ffee55");
+        lava.addColorStop(0.3, "#ff8800");
+        lava.addColorStop(1, "#cc2200");
+
+        ctx.fillStyle = lava;
+        ctx.shadowColor = "#ff5500";
+        ctx.shadowBlur = 15;
+
+        // Animated lava surface
+        ctx.beginPath();
+        ctx.moveTo(x, y + 60);
+
+        for (let i = 0; i <= pool.width; i += 2) {
+            const wave = Math.sin(
+                i * 0.08 + time * 4
+            ) * 4;
+
+            ctx.lineTo(x + i, y + wave);
+        }
+
+        ctx.lineTo(x + pool.width, y + 60);
+        ctx.closePath();
+        ctx.fill();
+
+        // Bubbling magma
+        ctx.shadowBlur = 5;
+
+        for (let i = 0; i < 5; i++) {
+            const bubbleX = x + 10 +
+                (i * 37) % (pool.width - 20);
+
+            const bubbleY = y + 8 +
+                Math.sin(time * 3 + i) * 6;
+
+            const radius = 3 +
+                Math.abs(Math.sin(time * 2 + i)) * 4;
+
+            ctx.fillStyle = "#ffbb22";
+            ctx.beginPath();
+            ctx.arc(
+                bubbleX,
+                bubbleY,
+                radius,
+                0,
+                Math.PI * 2
+            );
+            ctx.fill();
+        }
+    }
+
+    ctx.restore();
+}
+const buriedTablet = {
+    x: 520,
+    y: 410
+};
+
+let tabletMenuOpen = false;
+let selectedCreature = null;
+const creatureDatabase = [
+    {
+        id: "zorp",
+        name: "Zorp",
+        world: 1,
+        description: "A small alien creature that inhabits the first planet."
+    },
+    {
+        id: "corp",
+        name: "Corp",
+        world: 1,
+        description: "A dangerous alien encountered on the first planet."
+    },
+    {
+        id: "borp",
+        name: "Borp",
+        world: 1,
+        description: "A powerful alien capable of surviving multiple attacks."
+    },
+    {
+        id: "slip",
+        name: "Slip",
+        world: 2,
+        description: "An alien adapted to the frozen environment of the Ice Planet."
+    },
+    {
+        id: "iceWolf",
+        name: "Ice Wolf",
+        world: 2,
+        description: "A dangerous predator found in the Frozen Forest."
+    },
+    {
+        id: "iceGiant",
+        name: "Ice Giant",
+        world: 2,
+        description: "A massive creature capable of launching snowballs and explosive ice fists."
+    }
+];
+let discoveryMessage = "";
+let discoveryMessageUntil = 0;
+function discoverCreature(id) {
+    if (!creatureDatabase.some(
+        creature => creature.id === id
+    )) return;
+
+    if (!gameProgress.discoveredCreatures.includes(id)) {
+        gameProgress.discoveredCreatures.push(id);
+        const creature = creatureDatabase.find(
+    c => c.id === id
+);
+
+discoveryMessage = creature.name;
+discoveryMessageUntil = performance.now() + 4000;
+        saveGameProgress();
+    }
+}
+
+window.addEventListener("keydown", function(e) {
+    if (e.repeat) return;
+
+    if (e.key.toLowerCase() === "t") {
+        if (!gameProgress.tabletUnlocked) return;
+        if (galaxyMapOpen) return;
+
+        tabletMenuOpen = !tabletMenuOpen;
+        selectedCreature = null;
+    }
+});
+window.addEventListener("keydown", function(e) {
+    if (e.repeat) return;
+
+    if (e.key.toLowerCase() === "e") {
+        discoverTablet();
+    }
+});
+function discoverTablet() {
+    if (gameProgress.tabletUnlocked) return;
+    if (!isNearTablet()) return;
+
+    alert(
+        "You brush away the volcanic dust...\n\n" +
+        "An abandoned research tablet!\n\n" +
+        "Its screen flickers to life. It appears " +
+        "to contain information about alien creatures."
+    );
+
+    const name = prompt(
+        "What would you like to name your tablet?"
+    );
+
+    gameProgress.tabletName =
+        name && name.trim() ? name.trim() : "Research Tablet";
+
+    gameProgress.tabletUnlocked = true;
+
+    saveGameProgress();
+
+    alert(
+        gameProgress.tabletName + " unlocked!\n\n" +
+        "Press T to access your research tablet."
+    );
+}
+function isNearTablet() {
+    return currentLevel === 13 &&
+        Math.abs(
+            player.x + player.width / 2 -
+            buriedTablet.x
+        ) < 65 &&
+        Math.abs(
+            player.y + player.height -
+            buriedTablet.y
+        ) < 65;
+}
+canvas.addEventListener("click", function(e) {
+    if (!tabletMenuOpen) return;
+
+    const rect = canvas.getBoundingClientRect();
+
+    const mouseX =
+        (e.clientX - rect.left) *
+        canvas.width / rect.width;
+
+    const mouseY =
+        (e.clientY - rect.top) *
+        canvas.height / rect.height;
+// Handle individual research pages
+if (selectedCreature !== null) {
+
+    // Back to database button
+    if (
+        mouseX >= 30 &&
+        mouseX <= 210 &&
+        mouseY >= 100 &&
+        mouseY <= 135
+    ) {
+        selectedCreature = null;
+    }
+// Edit research notes
+if (
+    selectedCreature !== null &&
+    mouseX >= 30 &&
+    mouseX <= 230 &&
+    mouseY >= 405 &&
+    mouseY <= 435
+) {
+    const oldNotes =
+        gameProgress.creatureComments[selectedCreature] || "";
+
+    const newNotes = prompt(
+        "Enter your research notes:",
+        oldNotes
+    );
+
+    if (newNotes !== null) {
+        gameProgress.creatureComments[selectedCreature] =
+            newNotes;
+
+        saveGameProgress();
+    }
+}
+    // Disable creature list clicks
+    return;
+}
+    creatureDatabase.forEach((creature, i) => {
+        const x = 30;
+        const y = 100 + i * 48;
+        const width = canvas.width - 60;
+
+        if (
+            mouseX >= x &&
+            mouseX <= x + width &&
+            mouseY >= y &&
+            mouseY <= y + 40
+        ) {
+            if (
+                gameProgress.discoveredCreatures
+                    .includes(creature.id)
+            ) {
+                selectedCreature = creature.id;
+            }
+        }
+    });
+});
+function drawCreatureRecord() {
+    const creature = creatureDatabase.find(
+        c => c.id === selectedCreature
+    );
+
+    if (!creature) return;
+
+    ctx.save();
+    ctx.textAlign = "left";
+
+    // Back button
+    ctx.fillStyle = "#102d40";
+    ctx.fillRect(30, 100, 180, 35);
+
+    ctx.fillStyle = "#66ddff";
+    ctx.font = "bold 16px Arial";
+    ctx.fillText("< Back to database", 40, 123);
+
+    // Creature name
+    ctx.font = "bold 30px Arial";
+    ctx.fillText(creature.name, 30, 175);
+
+    // Origin
+    ctx.font = "16px Arial";
+    ctx.fillStyle = "#a0c5d9";
+    ctx.fillText("Origin: World " + creature.world, 30, 200);
+
+    // Description
+    ctx.fillStyle = "#66ddff";
+    ctx.font = "bold 18px Arial";
+    ctx.fillText("CREATURE DESCRIPTION", 30, 240);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "16px Arial";
+
+    const words = creature.description.split(" ");
+    let line = "";
+    let y = 265;
+
+    for (const word of words) {
+        const testLine = line + word + " ";
+
+        if (ctx.measureText(testLine).width >
+            canvas.width - 60) {
+
+            ctx.fillText(line, 30, y);
+            line = word + " ";
+            y += 20;
+        } else {
+            line = testLine;
+        }
+    }
+
+    ctx.fillText(line, 30, y);
+
+    // Personal research notes
+    ctx.fillStyle = "#66ddff";
+    ctx.font = "bold 18px Arial";
+    ctx.fillText("MY RESEARCH NOTES", 30, 330);
+
+    ctx.fillStyle = "#102d40";
+    ctx.fillRect(30, 345, canvas.width - 60, 50);
+
+    ctx.fillStyle = "#a0c5d9";
+    ctx.font = "15px Arial";
+    const notes =
+    gameProgress.creatureComments[creature.id] || "";
+
+ctx.fillText(
+    notes || "No research notes recorded.",
+    45, 375, canvas.width - 90
+);
+
+// Edit notes button
+ctx.fillStyle = "#102d40";
+ctx.fillRect(30, 405, 200, 30);
+
+ctx.strokeStyle = "#66ddff";
+ctx.lineWidth = 1;
+ctx.strokeRect(30, 405, 200, 30);
+
+ctx.fillStyle = "#66ddff";
+ctx.font = "bold 15px Arial";
+ctx.fillText("Edit research notes", 45, 425);
+
+    ctx.restore();
+}
+function drawTabletMenu() {
+    ctx.save();
+
+    // Tablet background
+    ctx.fillStyle = "#09151f";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Header
+    ctx.fillStyle = "#102d40";
+    ctx.fillRect(0, 0, canvas.width, 85);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#66ddff";
+    ctx.font = "bold 28px Arial";
+
+    ctx.fillText(
+        gameProgress.tabletName,
+        canvas.width / 2, 38
+    );
+
+    ctx.font = "16px Arial";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(
+        "Alien Creature Research Database",
+        canvas.width / 2, 65
+    );
+if (selectedCreature !== null) {
+    drawCreatureRecord();
+    ctx.restore();
+    return;
+}
+    // Creature research records
+creatureDatabase.forEach((creature, i) => {
+
+    const discovered =
+        gameProgress.discoveredCreatures.includes(creature.id);
+
+    const x = 30;
+    const y = 100 + i * 48;
+    const width = canvas.width - 60;
+
+    // Record background
+    ctx.fillStyle = "#102d40";
+    ctx.fillRect(x, y, width, 40);
+
+    // Record border
+    ctx.strokeStyle = discovered
+        ? "#66ddff" : "#344957";
+
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x, y, width, 40);
+
+    // Creature name
+    ctx.textAlign = "left";
+    ctx.font = "bold 18px Arial";
+    ctx.fillStyle = discovered
+        ? "#66ddff" : "#778899";
+
+    ctx.fillText(
+        discovered ? creature.name : "???",
+        x + 15, y + 26
+    );
+
+    // Discovery status
+    ctx.textAlign = "right";
+    ctx.font = "14px Arial";
+
+    ctx.fillText(
+        discovered ? "VIEW RECORD >" : "UNDISCOVERED",
+        x + width - 15, y + 25
+    );
+});
+
+ctx.textAlign = "center";
+
+    ctx.font = "15px Arial";
+    ctx.fillText(
+        "Press T to close",
+        canvas.width / 2,
+        canvas.height - 20
+    );
+
+    ctx.restore();
+}
+function drawBuriedTablet() {
+    if (currentLevel !== 13) return;
+    if (gameProgress.tabletUnlocked) return;
+
+    ctx.save();
+    ctx.translate(buriedTablet.x, buriedTablet.y);
+
+    // Partially buried tablet
+    ctx.rotate(-0.2);
+    ctx.fillStyle = "#343d48";
+    ctx.fillRect(-18, -23, 36, 23);
+
+    // Glowing screen
+    ctx.fillStyle = "#66ddff";
+    ctx.shadowColor = "#00ccff";
+    ctx.shadowBlur = 10;
+    ctx.fillRect(-13, -19, 26, 14);
+
+    ctx.restore();
+    ctx.save();
+
+    // Volcanic dust pile
+    ctx.fillStyle = "#62504a";
+    ctx.beginPath();
+    ctx.ellipse(
+        buriedTablet.x,
+        buriedTablet.y - 3,
+        30, 9, 0, 0, Math.PI * 2
+    );
+    ctx.fill();
+
+    // Investigation prompt
+    if (isNearTablet()) {
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 15px Arial";
+        ctx.textAlign = "center";
+
+        ctx.fillText(
+            "Press E to investigate",
+            buriedTablet.x,
+            buriedTablet.y - 65
+        );
+    }
+
+    ctx.restore();
+}
+const researchBases = [
+    {
+        x: 1100,
+        y: 410,
+        width: 220,
+        height: 150,
+        name: "Research Outpost 01"
+    }
+];
+
+const astronauts = [
+    {
+        x: 1350,
+        y: 360,
+        width: 30,
+        height: 50,
+        name: "Astronaut 01",
+        role: "researcher"
+    },
+    {
+        x: 4750,
+        y: 360,
+        width: 30,
+        height: 50,
+        name: "Exit Guard",
+        role: "guard",
+        gemCost: 10
+    }
+];
+
+let astronautDialogueOpen = false;
+let activeAstronaut = null;
+let astronautDialogueText = "";
+
+window.addEventListener("keydown", function(e) {
+    if (e.repeat || currentLevel < 13) return;
+
+    if (e.key.toLowerCase() === "e") {
+        if (tabletMenuOpen || galaxyMapOpen || gamePaused) return;
+
+        if (astronautDialogueOpen) {
+            astronautDialogueOpen = false;
+            activeAstronaut = null;
+            return;
+        }
+
+        const nearby = astronauts.find(astro =>
+            Math.hypot(
+                player.x - astro.x,
+                player.y - astro.y
+            ) < 80
+        );
+
+        if (!nearby) return;
+
+        activeAstronaut = nearby;
+        astronautDialogueOpen = true;
+
+        astronautDialogueText = nearby.role === "guard"
+            ? "Nobody leaves without paying the gem toll."
+            : "Wait... you're from Earth?! We haven't heard from Earth in ten years!";
+    }
+});
+canvas.addEventListener("click", function(e) {
+    if (!astronautDialogueOpen || !activeAstronaut) return;
+
+    const rect = canvas.getBoundingClientRect();
+
+    const mouseX = (e.clientX - rect.left) *
+        canvas.width / rect.width;
+
+    const mouseY = (e.clientY - rect.top) *
+        canvas.height / rect.height;
+
+    if (mouseX < 45 || mouseX > canvas.width - 45) return;
+
+    const option = Math.floor((mouseY - 210) / 40);
+
+    if (mouseY < 210 || (mouseY - 210) % 40 >= 32) return;
+
+    if (activeAstronaut.role === "guard") {
+
+        if (option === 0) {
+    if (gemTollPaid) {
+        astronautDialogueText =
+            "You already paid. You may pass!";
+    } else if (gems >= activeAstronaut.gemCost) {
+        gems -= activeAstronaut.gemCost;
+        gemTollPaid = true;
+
+        astronautDialogueText =
+            "Payment accepted. You may proceed, Captain.";
+    } else {
+        astronautDialogueText =
+            "You need " +
+            (activeAstronaut.gemCost - gems) +
+            " more gems to pass.";
+    }
+}
+
+        if (option === 1) {
+            astronautDialogueText =
+                "That's classified information, Captain.";
+        }
+
+        if (option === 2) {
+            astronautDialogueOpen = false;
+            activeAstronaut = null;
+        }
+
+    } else {
+
+        if (option === 0) {
+            astronautDialogueText =
+                "I... I'm not allowed to talk about that.";
+        }
+
+        if (option === 1) {
+            astronautDialogueText =
+                "We were sent here to study the planet. Then everything changed.";
+        }
+
+        if (option === 2) {
+            astronautDialogueText =
+                "The gems contain an unusual energy. That's all I can tell you.";
+        }
+
+        if (option === 3) {
+            astronautDialogueOpen = false;
+            activeAstronaut = null;
+        }
+    }
+});
+function drawAstronautDialogue() {
+    if (!astronautDialogueOpen || !activeAstronaut) return;
+
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+    // Darken the background
+    ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Dialogue box
+    ctx.fillStyle = "#141c29";
+    ctx.fillRect(25, 100, canvas.width - 50, 320);
+
+    ctx.strokeStyle = "#66ddff";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(25, 100, canvas.width - 50, 320);
+
+    // Astronaut name
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#66ddff";
+    ctx.font = "bold 24px Arial";
+    ctx.fillText(activeAstronaut.name, 45, 140);
+
+    // Dialogue text
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "17px Arial";
+    ctx.fillText(
+        astronautDialogueText,
+        45, 180, canvas.width - 90
+    );
+
+    // Dialogue options
+    const options = activeAstronaut.role === "guard"
+        ? [
+            "Pay " + activeAstronaut.gemCost + " gems",
+            "Why do you need gems?",
+            "Goodbye."
+        ]
+        : [
+            "What happened ten years ago?",
+            "Why are you on this planet?",
+            "What are these gems used for?",
+            "Goodbye."
+        ];
+
+    options.forEach((option, i) => {
+        const y = 210 + i * 40;
+
+        ctx.fillStyle = "#25374a";
+        ctx.fillRect(45, y, canvas.width - 90, 32);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "16px Arial";
+        ctx.fillText((i + 1) + ". " + option, 55, y + 22);
+    });
+
+    ctx.fillStyle = "#66ddff";
+    ctx.font = "14px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("Press E to close", canvas.width / 2, 405);
+
+    ctx.restore();
+}
+function drawAstronauts() {
+    if (currentLevel !== 13) return;
+
+    ctx.save();
+
+    for (const astro of astronauts) {
+        const x = astro.x;
+        const y = astro.y;
+
+        // Oxygen backpack
+        ctx.fillStyle = "#8796a3";
+        ctx.fillRect(x - 6, y + 18, 10, 24);
+
+        // Spacesuit
+        ctx.fillStyle = "#e5e9ed";
+        ctx.fillRect(x + 4, y + 20, 22, 20);
+
+        // Arms
+        ctx.fillStyle = "#b7c5ce";
+        ctx.fillRect(x, y + 21, 6, 18);
+        ctx.fillRect(x + 24, y + 21, 6, 18);
+
+        // Legs
+        ctx.fillStyle = "#e5e9ed";
+        ctx.fillRect(x + 5, y + 38, 8, 12);
+        ctx.fillRect(x + 17, y + 38, 8, 12);
+
+        // Helmet
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(x + 15, y + 12, 15, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Golden visor
+        ctx.fillStyle = "#dba03c";
+        ctx.beginPath();
+        ctx.ellipse(
+            x + 15, y + 12,
+            12, 8, 0, 0, Math.PI * 2
+        );
+        ctx.fill();
+
+        // Visor reflection
+        ctx.fillStyle = "#ffe6a0";
+        ctx.fillRect(x + 7, y + 7, 12, 3);
+
+        // Chest control panel
+        ctx.fillStyle = "#526775";
+        ctx.fillRect(x + 9, y + 25, 12, 9);
+
+        // Role indicator
+        ctx.fillStyle = astro.role === "guard"
+            ? "#ff5544" : "#55ddff";
+
+        ctx.fillRect(x + 11, y + 27, 8, 3);
+
+        // Astronaut name
+        ctx.textAlign = "center";
+        ctx.font = "bold 12px Arial";
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(astro.name, x + 15, y - 12);
+
+        // Interaction prompt
+        if (Math.hypot(
+            player.x - astro.x,
+            player.y - astro.y
+        ) < 80) {
+            ctx.fillStyle = "#ffee88";
+            ctx.font = "bold 15px Arial";
+            ctx.fillText(
+                "Press E to talk",
+                x + 15, y - 32
+            );
+        }
+    }
+
+    ctx.restore();
+}
+function drawResearchBases() {
+    if (currentLevel !== 13) return;
+
+    ctx.save();
+
+    for (const base of researchBases) {
+        const x = base.x;
+        const y = base.y - base.height;
+        const w = base.width;
+        const h = base.height;
+
+        // Metal building
+        ctx.fillStyle = "#a1aeb6";
+        ctx.fillRect(x, y, w, h);
+
+        // Reinforced roof
+        ctx.fillStyle = "#43515e";
+        ctx.fillRect(x - 8, y - 10, w + 16, 15);
+
+        // Orange safety stripe
+        ctx.fillStyle = "#dc8536";
+        ctx.fillRect(x, y + 40, w, 12);
+
+        // Metal panels
+        ctx.strokeStyle = "#73818c";
+        ctx.lineWidth = 2;
+
+        for (let i = 40; i < w; i += 40) {
+            ctx.beginPath();
+            ctx.moveTo(x + i, y + 55);
+            ctx.lineTo(x + i, y + h);
+            ctx.stroke();
+        }
+
+        // Glowing window
+        ctx.fillStyle = "#183d50";
+        ctx.fillRect(x + 20, y + 65, 70, 40);
+
+        ctx.fillStyle = "#66ddff";
+        ctx.shadowColor = "#66ddff";
+        ctx.shadowBlur = 12;
+        ctx.fillRect(x + 26, y + 71, 58, 28);
+        ctx.shadowBlur = 0;
+
+        // Reinforced door
+        ctx.fillStyle = "#43515e";
+        ctx.fillRect(x + 135, y + 65, 55, 85);
+
+        ctx.fillStyle = "#183d50";
+        ctx.fillRect(x + 145, y + 75, 35, 25);
+
+        // Door access light
+        ctx.fillStyle = "#55ff88";
+        ctx.fillRect(x + 178, y + 115, 5, 8);
+
+        // Communications antenna
+        ctx.strokeStyle = "#b7c6cf";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(x + 160, y - 10);
+        ctx.lineTo(x + 160, y - 55);
+        ctx.moveTo(x + 145, y - 45);
+        ctx.lineTo(x + 175, y - 45);
+        ctx.stroke();
+
+        // Blinking antenna light
+        ctx.fillStyle =
+            Math.sin(performance.now() / 300) > 0
+                ? "#ff3344" : "#661122";
+
+        ctx.beginPath();
+        ctx.arc(x + 160, y - 57, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Research station sign
+        ctx.fillStyle = "#344957";
+        ctx.fillRect(x + 10, y + 12, w - 20, 24);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 13px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText(base.name, x + w / 2, y + 29);
+    }
+
+    ctx.restore();
+}
+function loadLevel13() {
+    loadLevel8();
+
+    currentLevel = 13;
+    gems = 0;
+gemTollPaid = false;
+    worldWidth = 5000;
+    cameraX = 0;
+
+    gameWon = false;
+
+    iceGiant = null;
+    spaceRayUnlocked = false;
+
+    slips = [];
+    iceWolves = [];
+    fallingIcicles = [];
+    icicleWarnings = [];
+    lavaFireballs = [];
+    lavaTimer = 0;
+
+    // Volcanic terrain
+    platforms = [
+    { x: 0, y: 410, width: 700, height: 40 },
+    { x: 800, y: 410, width: 800, height: 40 },
+    { x: 1700, y: 410, width: 800, height: 40 },
+    { x: 2600, y: 410, width: 800, height: 40 },
+    { x: 3500, y: 410, width: 700, height: 40 },
+    { x: 4300, y: 410, width: 700, height: 40 }
+];
+
+    // Lava pools
+    lavaPools = [
+    { x: 700, y: 410, width: 100 },
+    { x: 1600, y: 410, width: 100 },
+    { x: 2500, y: 410, width: 100 },
+    { x: 3400, y: 410, width: 100 },
+    { x: 4200, y: 410, width: 100 }
+];
+
+    coins = [
+    { x: 200, y: 350, collected: false },
+    { x: 400, y: 350, collected: false },
+    { x: 760, y: 290, collected: false },
+    { x: 1000, y: 350, collected: false },
+    { x: 1300, y: 350, collected: false },
+    { x: 1670, y: 290, collected: false },
+    { x: 1900, y: 350, collected: false },
+    { x: 2200, y: 350, collected: false },
+    { x: 2580, y: 290, collected: false },
+    { x: 2900, y: 350, collected: false },
+    { x: 3200, y: 350, collected: false },
+    { x: 3490, y: 290, collected: false },
+    { x: 3800, y: 350, collected: false },
+    { x: 4300, y: 290, collected: false },
+    { x: 4650, y: 350, collected: false }
+];
+    spikes = [];
+
+    finishFlag.x = 4850;
+    finishFlag.y = 340;
+
+    player.x = 60;
+    player.y = 300;
+    player.velocityY = 0;
+    player.jumping = true;
+}
 // Game loop
 // ROCKET PARKED ON THE FROZEN PLANET!
 function drawParkedRocket() {
@@ -5125,7 +6831,97 @@ if (captainExitingRocket) {
     ctx.fillRect(x + 9, y + 43, 7, 25);
 }
 }
+function drawDiscoveryNotification() {
+    if (performance.now() > discoveryMessageUntil) return;
+
+    ctx.save();
+
+    ctx.fillStyle = "#09151f";
+    ctx.fillRect(canvas.width - 300, 15, 285, 85);
+
+    ctx.strokeStyle = "#66ddff";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(canvas.width - 300, 15, 285, 85);
+
+    ctx.textAlign = "left";
+
+    ctx.fillStyle = "#66ddff";
+    ctx.font = "bold 14px Arial";
+    ctx.fillText(
+        "NEW CREATURE DISCOVERED!",
+        canvas.width - 285, 37
+    );
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 22px Arial";
+    ctx.fillText(
+        discoveryMessage,
+        canvas.width - 285, 62
+    );
+
+    ctx.font = "13px Arial";
+    ctx.fillText(
+        "Research database updated.",
+        canvas.width - 285, 83
+    );
+
+    ctx.restore();
+}
+function drawGemHUD() {
+    if (currentLevel < 13) return;
+
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+    ctx.fillStyle = "#291820";
+    ctx.fillRect(15, 65, 185, 65);
+
+    ctx.strokeStyle = "#ff5555";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(15, 65, 185, 65);
+
+    ctx.fillStyle = "#ff3355";
+    ctx.beginPath();
+    ctx.moveTo(35, 75);
+    ctx.lineTo(46, 87);
+    ctx.lineTo(35, 99);
+    ctx.lineTo(24, 87);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "white";
+    ctx.font = "bold 20px Arial";
+    ctx.textAlign = "left";
+    ctx.fillText("GEMS: " + gems, 55, 94);
+
+    ctx.font = "14px Arial";
+    ctx.fillStyle = gemTollPaid ? "#55ff88" : "#ffbb66";
+    ctx.fillText(
+        gemTollPaid ? "Portal unlocked!" : "Exit toll: 10 gems",
+        25, 119
+    );
+
+    ctx.restore();
+}
+
 function gameLoop() {
+    if (astronautDialogueOpen && currentLevel >= 13) {
+    draw();
+    drawAstronautDialogue();
+    requestAnimationFrame(gameLoop);
+    return;
+}
+    if (tabletMenuOpen) {
+    drawTabletMenu();
+    requestAnimationFrame(gameLoop);
+    return;
+}
+    // GALAXY MAP MENU
+if (galaxyMapOpen) {
+    drawGalaxyMap();
+    requestAnimationFrame(gameLoop);
+    return;
+}
     // FINISH CAPTAIN PIXEL'S ROCKET EXIT!
 if (captainExitingRocket &&
     performance.now() - captainExitStart >= 1500) {
@@ -5143,6 +6939,7 @@ const rocketX = player.x + player.width / 2 - cameraX;
 
     // SHOW THE ACTUAL FROZEN LEVEL BEHIND THE ROCKET!
 draw();
+
 // GIANT MELTING ICE BLOCK!
 const iceX = rocketX - 35;
 const iceBottom = 410;
@@ -5151,7 +6948,7 @@ const iceBottom = 410;
 const meltProgress = Math.max(0, Math.min(1, (rocketY - 100) / 240));
 const iceHeight = 65 * (1 - meltProgress);
 
-if (iceHeight > 0) {
+if (iceHeight > 0 && currentLevel < 13) {
     ctx.save();
 
     // Glowing ice
@@ -5525,6 +7322,8 @@ if (endingTime >= 7500) {
         }
 
         draw();
+        drawGemHUD();
+        drawDiscoveryNotification();
     }
 
     requestAnimationFrame(gameLoop);
@@ -5590,8 +7389,8 @@ document.addEventListener("keydown", (event) => {
     if (event.key.toLowerCase() !== "f") return;
 
     // Works on all Ice Planet levels
-if (currentLevel < 7 || portalIceMelted || portalFireBlasting) return;
-
+if (currentLevel < 7 || currentLevel >= 13 ||
+    portalIceMelted || portalFireBlasting) return;
     // Captain Pixel needs ALL the Fire Orbs!
     if (!coins.every(coin => coin.collected)) return;
 
@@ -5851,6 +7650,14 @@ canvas.addEventListener("click", (event) => {
 
      ctx.restore();
  }
+
+// Resume the player's saved world
+if (sessionStorage.getItem("pixelVisitLevel1") === "true") {
+    sessionStorage.removeItem("pixelVisitLevel1");
+} else if (gameProgress.highestWorld > 1) {
+    resumeSavedWorld();
+}
+
 
 // Start the game after everything is ready
 gameLoop();
