@@ -180,13 +180,13 @@ if (developerMode && !event.repeat) {
 }
         // SECRET LEVEL SKIP!
         if (developerMode && key === "L") {
-    const input = prompt("DEVELOPER MODE\nEnter level number (1-13):");
+    const input = prompt("DEVELOPER MODE\nEnter level number (1-14):");
 
     if (input === null) return;
 
     const level = Number(input);
 
-    if (!Number.isInteger(level) || level < 1 || level > 13) {
+    if (!Number.isInteger(level) || level < 1 || level > 14) {
         alert("Invalid level number!");
         return;
     }
@@ -209,6 +209,7 @@ if (developerMode && !event.repeat) {
             if (level === 11) loadLevel11();
             if (level === 12) loadLevel12();
             if (level === 13) loadLevel13();
+            if (level === 14) loadLevel14();
             // Resume gameplay after skipping
             gamePaused = false;
             gameWon = false;
@@ -566,23 +567,41 @@ dying: false,
     });
 }
 function update() {
-    // Automatically save newly unlocked levels
+    // GALACTIC EXPLORER - PLANET TRACKING
 if (!developerMode) {
-    if (currentLevel > gameProgress.highestLevel) {
-        let world = 1;
-
-        if (currentLevel >= 13) {
-            world = 3;
-        } else if (currentLevel >= 8) {
-            world = 2;
-        }
-
-        unlockLevel(currentLevel, world);
+    if (currentLevel >= 1 && currentLevel <= 6) {
+        visitPlanet("scrapYard");
+    } else if (currentLevel >= 7 && currentLevel <= 12) {
+        visitPlanet("icePlanet");
+    } else if (currentLevel >= 13 && currentLevel <= 14) {
+        visitPlanet("lavaPlanet");
+    } else if (currentLevel === 15) {
+        visitPlanet("moon");
     }
 }
+    // Automatically save newly unlocked levels
+    if (!developerMode && currentLevel !== 15) {
+        if (currentLevel > gameProgress.highestLevel) {
+            let world = 1;
+
+            if (currentLevel >= 13) {
+                world = 3;
+            } else if (currentLevel >= 7) {
+                world = 2;
+            }
+
+            unlockLevel(currentLevel, world);
+        }
+    }
+
     if (gameWon) return;
-    if (currentLevel === 13) {
-    updateLavaPools();
+
+    if (currentLevel >= 13 && currentLevel <= 14) {
+        updateLavaPools();
+        updateMagmaSlugs();
+    }
+
+if (currentLevel === 13) {
     if (!gameProgress.tabletUnlocked &&
     player.x + player.width > buriedTablet.x + 45) {
 
@@ -746,13 +765,17 @@ if (currentLevel >= 7 && currentLevel < 13 && !portalIceMelted) {
     }
 }
     if (keys["Space"] && !player.jumping && !portalTraveling) {
-        player.velocityY = jumpPower;
+       player.velocityY = (currentLevel === 15 && !insideResearchCenter)
+    ? jumpPower * 0.5
+    : jumpPower;
         player.jumping = true;
     }
 
     const previousBottom = player.y + player.height;
 
-    player.velocityY += gravity;
+   player.velocityY += (currentLevel === 15 && !insideResearchCenter)
+    ? gravity / 6
+    : gravity;
     player.y += player.velocityY;
 // VERTICAL ICE COLLISION
 if (currentLevel >= 7 && currentLevel < 13 && !portalIceMelted) {
@@ -786,6 +809,33 @@ if (currentLevel >= 7 && currentLevel < 13 && !portalIceMelted) {
         ) {
             player.y = iceBottom;
             player.velocityY = 0;
+        }
+    }
+}
+// MAGMA SLUG RIDING COLLISION
+if (currentLevel === 14) {
+    for (const slug of magmaSlugs) {
+        if (!slug.alive) continue;
+
+        const size = slug.shotsLeft / 5;
+        const slugTop = slug.y - 35 * size;
+        const slugLeft = slug.x - 30 * size;
+        const slugRight = slug.x + 30 * size;
+
+        if (
+            player.x + player.width > slugLeft &&
+            player.x < slugRight &&
+            previousBottom <= slugTop + 2 &&
+            player.y + player.height >= slugTop &&
+            player.velocityY >= 0
+        ) {
+            player.y = slugTop - player.height;
+            player.velocityY = 0;
+            player.jumping = false;
+
+            // Carry Captain Pixel along!
+            player.x += slug.speed * slug.direction;
+            unlockAchievement("magmaExpressAchievement");
         }
     }
 }
@@ -888,7 +938,9 @@ for (const spike of spikes) {
 }
 
  // CORP COLLISION
-if (currentLevel === 4 && !corp.defeated) {
+if (currentLevel === 4 &&
+    !corp.defeated &&
+    !gameProgress.capturedCreatures.includes("corp")) {
 
     // CORP CHASES THE PLAYER!
     if (corp.x < player.x) {
@@ -977,6 +1029,11 @@ if (currentLevel === 1) {
     loadLevel6();
 } else if (currentLevel === 6) {
     // WORLD 1 COMPLETE - SCRAP YARD!
+    if (!developerMode) {
+    completeWorld(1);
+    unlockLevel(7, 2);
+}
+
     worldEndingPlaying = true;
     worldEndingStart = performance.now();
     // STOP SCRAP YARD MUSIC FOR THE VICTORY!
@@ -1004,6 +1061,9 @@ else if (currentLevel === 11) {
     loadLevel12();
 }
 else if (currentLevel === 13) {
+    loadLevel14();
+}
+else if (currentLevel === 14) {
     portalTraveling = false;
     portalTravelStart = null;
     gameWon = true;
@@ -1077,7 +1137,10 @@ if (currentLevel === 6 && !borp.defeated && !borp.dying) {
     }
 }
  // ALIEN CHASE BEHAVIOR
-if (currentLevel === 3 && !gameWon && !portalTraveling) {
+if (currentLevel === 3 &&
+    !gameWon &&
+    !portalTraveling &&
+    !gameProgress.capturedCreatures.includes("zorp")) {
 
     // Move toward the player
     if (alien.x < player.x) {
@@ -1135,7 +1198,17 @@ function updateRocketParticles() {
 }
 
 function draw() {
+if (currentLevel === DEV_DUCK_MOON_LEVEL &&
+    insideDevDuckLab) {
+    drawDevDuckLab();
 
+    ctx.save();
+    ctx.translate(-cameraX, 0);
+    drawCaptainPixel();
+    ctx.restore();
+
+    return;
+}
     // SPACE ADVENTURE - STAR BACKGROUND
     ctx.fillStyle = "#071329";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -1740,6 +1813,86 @@ else if (currentLevel === 12 && avalancheStage === "arena") {
 
     ctx.restore();
 }
+// RESEARCH MOON BACKGROUND
+if (currentLevel === 15) {
+    ctx.save();
+
+    // Dark lunar sky
+    ctx.fillStyle = "#050b18";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Stars
+    for (let i = 0; i < 100; i++) {
+        const x = (i * 137 + 29) % canvas.width;
+        const y = (i * 79 + 17) % 350;
+
+        ctx.fillStyle = i % 4 === 0
+            ? "#66ddff" : "#ffffff";
+
+        ctx.fillRect(x, y, 2, 2);
+    }
+
+    // Distant Lava Planet
+   const px = canvas.width - 150 - cameraX * 0.025;
+    const py = 110;
+
+    ctx.shadowColor = "#ff5500";
+    ctx.shadowBlur = 35;
+    ctx.fillStyle = "#963b20";
+
+    ctx.beginPath();
+    ctx.arc(px, py, 65, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+
+    // Glowing planetary cracks
+    ctx.strokeStyle = "#ff7722";
+    ctx.lineWidth = 4;
+
+    ctx.beginPath();
+    ctx.moveTo(px - 35, py - 45);
+    ctx.lineTo(px - 10, py - 15);
+    ctx.lineTo(px - 25, py + 15);
+    ctx.lineTo(px + 5, py + 55);
+    ctx.stroke();
+
+    // Lunar mountains with fixed parallax
+for (let layer = 0; layer < 2; layer++) {
+    ctx.fillStyle = layer === 0
+        ? "#252e40" : "#414b5e";
+
+    const speed = layer === 0 ? 0.15 : 0.4;
+    const offset = cameraX * speed;
+
+    const startX = Math.floor(offset / 90) * 90 - 90;
+
+    ctx.beginPath();
+    ctx.moveTo(startX - offset, 410);
+
+    for (
+        let x = startX;
+        x < offset + canvas.width + 180;
+        x += 90
+    ) {
+        const peak = 310 +
+            Math.sin(x * 0.025 + layer * 3) * 55;
+
+        ctx.lineTo(x - offset, peak + layer * 35);
+    }
+
+    ctx.lineTo(offset + canvas.width + 180 - offset, 410);
+    ctx.closePath();
+    ctx.fill();
+}
+
+    // Lunar surface
+    ctx.fillStyle = "#737d8c";
+    ctx.fillRect(0, 410, canvas.width, 40);
+
+    ctx.restore();
+}
+drawResearchInterior();
  // Move the game world opposite the camera
 
 ctx.save();
@@ -1748,10 +1901,33 @@ drawLavaPools();
 drawLavaFireballs();
 drawBuriedTablet();
 drawResearchBases();
+drawMoonResearchCenter();
 drawAstronauts();
+drawMagmaSlugs();
+drawAbsorptionEffects();
     // GLOWING SPACE PLATFORMS!
     for (const platform of platforms) {
         // WORLD 3 - VOLCANIC ROCK PLATFORMS
+if (currentLevel === 15) {
+    ctx.fillStyle = "#737d8c";
+    ctx.fillRect(
+        platform.x,
+        platform.y,
+        platform.width,
+        platform.height
+    );
+
+    ctx.fillStyle = "#aab4c4";
+    ctx.fillRect(
+        platform.x,
+        platform.y,
+        platform.width,
+        4
+    );
+
+    continue;
+}
+
 if (currentLevel >= 13) {
     ctx.save();
 
@@ -2857,6 +3033,37 @@ if (currentLevel === 12 &&
 drawArenaEnemies(drawZorp, drawCorp, drawBorp);
 drawSpaceRay();
 drawIceGiant();
+drawDevDuckHatch();
+// DRAW ESCAPING DEV DUCK
+if (devDuckEscaping &&
+    !insideDevDuckLab) {
+
+    ctx.save();
+
+    ctx.translate(
+        devDuckEscapeX - cameraX,
+        devDuckEscapeY
+    );
+
+    ctx.rotate(Math.sin(performance.now() / 65) * 0.15);
+
+    ctx.font = "42px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("🐥", 0, 25);
+
+    // Speed lines!
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+
+    for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(-30, i * 9);
+        ctx.lineTo(-50, i * 9);
+        ctx.stroke();
+    }
+
+    ctx.restore();
+}
 drawGiantSnowballs();
 drawGiantFists();
 // ARENA HEALTH DISPLAY
@@ -3021,7 +3228,7 @@ ctx.translate(
 
     const distance = Math.hypot(dx, dy) || 1;
     // CREATURE RESEARCH DISCOVERY
-if (distance < 180 && !developerMode) {
+if (distance < 180) {
     discoverCreature("zorp");
 }
 
@@ -3067,9 +3274,12 @@ ctx.textAlign = "left";
 ctx.restore();
 }
 // Draw the original Zorp
-if (currentLevel === 3) {
+if (currentLevel === 3 &&
+    !gameProgress.capturedCreatures.includes("zorp")) {
+
     drawZorp(alien);
 }
+
 // Draw summoned Zorps
 for (const enemy of summonedEnemies) {
     if (enemy.name.toLowerCase() === "zorp") {
@@ -3157,7 +3367,7 @@ const corpSquish =
     // Calculate distance
     const distance = Math.hypot(dx, dy) || 1;
     // CREATURE RESEARCH DISCOVERY
-if (distance < 180 && !developerMode) {
+if (distance < 180) {
     discoverCreature("corp");
 }
 
@@ -3200,7 +3410,10 @@ if (distance < 180 && !developerMode) {
     ctx.restore();
 }
 // Draw the original Corp
-if (currentLevel === 4 && !corp.defeated) {
+if (currentLevel === 4 &&
+    !corp.defeated &&
+    !gameProgress.capturedCreatures.includes("corp")) {
+
     drawCorp(corp);
 }
 
@@ -4804,6 +5017,19 @@ function drawIceGiant() {
         iceGiant.x - cameraX,
         iceGiant.y
     );
+    // ICE GIANT CAPTURE ANIMATION
+if (iceGiantCaptureStart !== null) {
+    const progress = Math.min(
+        (performance.now() - iceGiantCaptureStart) / 3000,
+        1
+    );
+
+    const scale = 1 - progress;
+
+    ctx.translate(90, 110);
+    ctx.scale(scale, scale);
+    ctx.translate(-90, -110);
+}
 
     const ice = ctx.createLinearGradient(0, 0, 180, 220);
     ice.addColorStop(0, "#d5faff");
@@ -5207,7 +5433,18 @@ function updateIceGiant() {
 if (iceGiant && !developerMode) {
     discoverCreature("iceGiant");
 }
+// STOP ATTACKS DURING CAPTURE
+if (iceGiantCaptureStart !== null) {
+    giantSnowballs = [];
+    giantFists = [];
+    giantShards = [];
+    fallingIcicles = [];
+    icicleWarnings = [];
 
+    if (performance.now() - iceGiantCaptureStart < 3000) {
+        return;
+    }
+}
     giantAttackTimer++;
 
     if (iceGiant.flashTimer > 0) {
@@ -5242,7 +5479,15 @@ if (iceGiant && !developerMode) {
     }
 
     rayShots = rayShots.filter(shot => !shot.used);
-
+// ICE GIANT CAPTURE TIMER
+if (iceGiantCaptureStart !== null) {
+    if (performance.now() - iceGiantCaptureStart >= 3000) {
+        iceGiantCaptureStart = null;
+        iceGiant.health = 0;
+    } else {
+        return;
+    }
+}
     // PHASE TRANSITION
     if (iceGiant.health <= 0) {
         if (iceGiant.phase === 1) {
@@ -5307,7 +5552,9 @@ function createNewSave() {
         tabletUnlocked: false,
         tabletName: "",
         discoveredCreatures: [],
-        creatureComments: {}
+        creatureComments: {},
+capturedCreatures: [],
+deliveredCreatures: []
     };
 }
 
@@ -5380,16 +5627,16 @@ let selectedPlanet = 1;
 const galaxyPlanets = [
     {
         world: 1,
-        name: "World 1",
+        name: "Junkyard Planet",
         color: "#55cc66",
         firstLevel: 1,
-        lastLevel: 7
+        lastLevel: 6
     },
     {
         world: 2,
         name: "Ice Planet",
         color: "#66ddff",
-        firstLevel: 8,
+        firstLevel: 7,
         lastLevel: 12
     },
     {
@@ -5397,7 +5644,14 @@ const galaxyPlanets = [
         name: "Lava Planet",
         color: "#ff6622",
         firstLevel: 13,
-        lastLevel: 13
+        lastLevel: 14
+    },
+    {
+        world: 4,
+        name: "Research Moon",
+        color: "#b8c5d6",
+        firstLevel: 15,
+        lastLevel: 15
     }
 ];
 window.addEventListener("keydown", (event) => {
@@ -5422,6 +5676,10 @@ function toggleGalaxyMap() {
 }
 
 function isLevelUnlocked(level) {
+    if (level === 15) {
+    return developerMode ||
+        gameProgress.highestWorld >= 3;
+}
     return developerMode ||
         level <= gameProgress.highestLevel;
 }
@@ -5440,7 +5698,7 @@ console.log("Galaxy Map clicked!");
     for (let i = 0; i < galaxyPlanets.length; i++) {
         const planet = galaxyPlanets[i];
 
-        const planetX = canvas.width * (i + 1) / 4;
+        const planetX = canvas.width * (i + 1) / (galaxyPlanets.length + 1);
         const planetY = 140;
 
         const distance = Math.hypot(
@@ -5449,8 +5707,12 @@ console.log("Galaxy Map clicked!");
         );
 
         if (distance <= 55) {
-            if (developerMode ||
-    planet.world <= gameProgress.highestWorld) {
+            if (
+    developerMode ||
+    (planet.world === 4
+        ? gameProgress.highestWorld >= 3
+        : planet.world <= gameProgress.highestWorld)
+) {
                 selectedPlanet = planet.world;
             }
 
@@ -5511,7 +5773,9 @@ if (level === 1) {
         loadLevel10,
         loadLevel11,
         loadLevel12,
-        loadLevel13
+        loadLevel13,
+        loadLevel14,
+        loadLevel15
     ];
 
     const loader = loaders[level - 1];
@@ -5562,12 +5826,14 @@ function drawGalaxyMap() {
 
     // Draw planets
     galaxyPlanets.forEach((planet, i) => {
-        const x = canvas.width * (i + 1) / 4;
+        const x = canvas.width * (i + 1) / (galaxyPlanets.length + 1);
         const y = 140;
 
         const unlocked =
     developerMode ||
-    planet.world <= gameProgress.highestWorld;
+    (planet.world === 4
+        ? gameProgress.highestWorld >= 3
+        : planet.world <= gameProgress.highestWorld);
 
         // Hide undiscovered planets
 if (!unlocked) {
@@ -5766,12 +6032,293 @@ rayCooldown = 0;
     cameraX = 0;
 }
 // WORLD 3 - LAVA PLANET
+// MAGMA SLUG SYSTEM
+let magmaSlugs = [];
+let slugFireTrails = [];
+let slugLavaBalls = [];
+function updateMagmaSlugs() {
+    // Update slug lava balls
+for (const ball of slugLavaBalls) {
+    ball.x += ball.vx;
+    ball.y += ball.vy;
 
+    ball.vy += 0;
+    ball.life--;
+}
+
+slugLavaBalls = slugLavaBalls.filter(
+    ball => ball.life > 0 && ball.y < 410
+);
+    if (currentLevel !== 14) return;
+    // MAGMA SLUG FIRE DAMAGE
+for (const fire of slugFireTrails) {
+    if (
+        player.x + player.width > fire.x - 9 &&
+        player.x < fire.x + 9 &&
+        player.y + player.height > fire.y - 15 &&
+        player.y < fire.y
+    ) {
+        resetPlayer();
+        return;
+    }
+}
+
+// MAGMA SLUG PROJECTILE DAMAGE
+for (const ball of slugLavaBalls) {
+    if (
+        player.x + player.width > ball.x - ball.radius &&
+        player.x < ball.x + ball.radius &&
+        player.y + player.height > ball.y - ball.radius &&
+        player.y < ball.y + ball.radius
+    ) {
+        slugLavaBalls = [];
+        resetPlayer();
+        return;
+    }
+}
+for (const fire of slugFireTrails) {
+    fire.life--;
+}
+
+slugFireTrails = slugFireTrails.filter(
+    fire => fire.life > 0
+);
+    for (const slug of magmaSlugs) {
+        if (!slug.alive) continue;
+
+        slug.x += slug.speed * slug.direction;
+        if (
+    gameProgress.tabletUnlocked &&
+    Math.hypot(
+        player.x - slug.x,
+        player.y - slug.y
+    ) < 200
+) {
+    discoverCreature("magmaSlug");
+}
+        // MAGMA SLUG ATTACK
+slug.shootCooldown--;
+const ridingMagmaSlug =
+    Math.abs(
+        player.y + player.height -
+        (slug.y - 35 * (slug.shotsLeft / 5))
+    ) < 4 &&
+    player.x + player.width >
+        slug.x - 30 * (slug.shotsLeft / 5) &&
+    player.x <
+        slug.x + 30 * (slug.shotsLeft / 5) &&
+    player.velocityY >= 0;
+const distanceToPlayer =
+    player.x + player.width / 2 - slug.x;
+
+if (
+    !ridingMagmaSlug &&
+    Math.abs(distanceToPlayer) < 250 &&
+    Math.abs(player.y + player.height - slug.y) < 100 &&
+    slug.shootCooldown <= 0
+) {
+    const aim = distanceToPlayer >= 0 ? 1 : -1;
+
+    slugLavaBalls.push({
+        x: slug.x + aim * 25 * (slug.shotsLeft / 5),
+        y: slug.y - 20 * (slug.shotsLeft / 5),
+        vx: aim * 4,
+        vy: 0,
+        radius: 7,
+        life: 180
+    });
+
+   // Check if Captain Pixel is riding the slug
+const oldTop = slug.y - 35 * (slug.shotsLeft / 5);
+
+const ridingSlug =
+    Math.abs(player.y + player.height - oldTop) < 3 &&
+    player.x + player.width > slug.x - 30 * (slug.shotsLeft / 5) &&
+    player.x < slug.x + 30 * (slug.shotsLeft / 5) &&
+    player.velocityY >= 0;
+
+slug.shotsLeft--;
+
+// Lower Captain Pixel as the slug shrinks
+if (ridingSlug && slug.shotsLeft > 0) {
+    player.y = slug.y -
+        35 * (slug.shotsLeft / 5) -
+        player.height;
+}
+
+if (ridingSlug && slug.shotsLeft === 0) {
+    player.jumping = true;
+}
+    slug.shootCooldown = 150;
+
+    if (slug.shotsLeft <= 0) {
+        slug.alive = false;
+        continue;
+    }
+}
+        // Leave a burning trail behind the slug
+slug.trailCooldown--;
+
+if (slug.trailCooldown <= 0) {
+    slugFireTrails.push({
+        x: slug.x - slug.direction * 25,
+        y: slug.y,
+        life: 120
+    });
+
+    slug.trailCooldown = 20;
+}
+
+        if (slug.x >= slug.maxX) {
+            slug.direction = -1;
+        }
+
+        if (slug.x <= slug.minX) {
+            slug.direction = 1;
+        }
+    }
+}
+function drawMagmaSlugs() {
+    if (currentLevel < 13) return;
+    // Draw slug lava balls
+for (const ball of slugLavaBalls) {
+    ctx.save();
+
+    ctx.shadowColor = "#FF5500";
+    ctx.shadowBlur = 15;
+
+    ctx.fillStyle = "#FF5500";
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#FFDD44";
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.radius * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+}
+for (const fire of slugFireTrails) {
+    ctx.save();
+
+    ctx.globalAlpha = Math.min(1, fire.life / 40);
+
+    const flicker = Math.sin(
+        performance.now() / 80 + fire.x
+    ) * 4;
+
+    ctx.shadowColor = "#FF6600";
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = "#FF5500";
+
+    ctx.beginPath();
+    ctx.moveTo(fire.x - 9, fire.y);
+    ctx.quadraticCurveTo(
+        fire.x - 12, fire.y - 10,
+        fire.x, fire.y - 18 - flicker
+    );
+    ctx.quadraticCurveTo(
+        fire.x + 12, fire.y - 8,
+        fire.x + 9, fire.y
+    );
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#FFDD44";
+    ctx.beginPath();
+    ctx.ellipse(
+        fire.x, fire.y - 5,
+        4, 6, 0, 0, Math.PI * 2
+    );
+    ctx.fill();
+
+    ctx.restore();
+}
+    for (const slug of magmaSlugs) {
+        if (!slug.alive) continue;
+
+        ctx.save();
+        ctx.translate(slug.x, slug.y);
+        ctx.scale(slug.direction, 1);
+
+        const size = slug.shotsLeft / 5;
+        ctx.scale(size, size);
+
+        // Glowing magma body
+        ctx.shadowColor = "#FF6600";
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = "#992211";
+
+        ctx.beginPath();
+        ctx.moveTo(-35, 0);
+        ctx.quadraticCurveTo(-20, -10, -15, -25);
+        ctx.quadraticCurveTo(0, -45, 15, -25);
+        ctx.quadraticCurveTo(40, -30, 35, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        // Glowing lava cracks
+        ctx.strokeStyle = "#FFAA22";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-20, -8);
+        ctx.lineTo(-10, -20);
+        ctx.lineTo(0, -10);
+        ctx.lineTo(10, -25);
+        ctx.lineTo(20, -12);
+        ctx.stroke();
+
+        // Eye stalks
+        ctx.strokeStyle = "#CC4411";
+        ctx.lineWidth = 5;
+
+        ctx.beginPath();
+        ctx.moveTo(18, -20);
+        ctx.lineTo(18, -38);
+        ctx.moveTo(30, -20);
+        ctx.lineTo(32, -40);
+        ctx.stroke();
+
+        // Eyes
+        ctx.shadowBlur = 0;
+
+        for (const eye of [[18, -38], [32, -40]]) {
+            ctx.fillStyle = "#FFDD44";
+            ctx.beginPath();
+            ctx.arc(eye[0], eye[1], 6, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#111111";
+            ctx.beginPath();
+            ctx.arc(eye[0] + 2, eye[1], 2.5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        ctx.restore();
+    }
+}
+function spawnMagmaSlug(x, minX, maxX) {
+    magmaSlugs.push({
+        x: x,
+        y: 410,
+        width: 70,
+        height: 35,
+        direction: 1,
+        speed: 0.7,
+        minX: minX,
+        maxX: maxX,
+        shotsLeft: 5,
+        shootCooldown: 0,
+        trailCooldown: 0,
+        alive: true
+    });
+}
 let lavaPools = [];
 let lavaFireballs = [];
 let lavaTimer = 0;
 function updateLavaPools() {
-    if (currentLevel !== 13) return;
+    if (currentLevel < 13) return;
 
     lavaTimer++;
 
@@ -5832,7 +6379,7 @@ function updateLavaPools() {
     );
 }
 function drawLavaFireballs() {
-    if (currentLevel !== 13) return;
+    if (currentLevel < 13) return;
 
     ctx.save();
 
@@ -5957,7 +6504,57 @@ const buriedTablet = {
 
 let tabletMenuOpen = false;
 let selectedCreature = null;
+let achievementsOpen = false;
+let achievementScroll = 0;
+
+canvas.addEventListener("wheel", function(e) {
+    if (!tabletMenuOpen || !achievementsOpen) return;
+
+    e.preventDefault();
+
+    const maxScroll = Math.max(
+        0,
+        75 + achievementDatabase.length * 78
+        - (canvas.height - 50)
+    );
+
+    achievementScroll = Math.max(
+        0,
+        Math.min(maxScroll, achievementScroll + e.deltaY)
+    );
+
+}, { passive: false });
+let achievementPopup = null;
+let achievementPopupUntil = 0;
+let tabletScroll = 0;
+
+canvas.addEventListener("wheel", function(e) {
+    if (!tabletMenuOpen ||
+        selectedCreature !== null ||
+        specimenViewOpen ||
+        achievementsOpen) return;
+
+    e.preventDefault();
+
+    const maxScroll = Math.max(
+        0,
+        100 + creatureDatabase.length * 48
+        - (canvas.height - 45)
+    );
+
+    tabletScroll = Math.max(
+        0,
+        Math.min(maxScroll, tabletScroll + e.deltaY)
+    );
+
+}, { passive: false });
 const creatureDatabase = [
+    {
+    id: "devDuck",
+    name: "Dev Duck",
+    world: 3,
+    description: "A mysterious developer duck with infinite bread, half-infinite water, and a suspicious ability to escape containment."
+    },
     {
         id: "zorp",
         name: "Zorp",
@@ -5993,10 +6590,351 @@ const creatureDatabase = [
         name: "Ice Giant",
         world: 2,
         description: "A massive creature capable of launching snowballs and explosive ice fists."
+    },
+    
+    {
+    id: "magmaSlug",
+    name: "Magma Slug",
+    world: 3,
+    description: "A volcanic slug that leaves a burning trail. Each lava ball it fires consumes part of its body. It can fire five times before dying. Surprisingly peaceful when ridden."
     }
 ];
 let discoveryMessage = "";
 let discoveryMessageUntil = 0;
+window.addEventListener("keydown", function(e) {
+    if (e.repeat || e.key.toLowerCase() !== "e") return;
+
+    if (
+        tabletMenuOpen ||
+        galaxyMapOpen ||
+        astronautDialogueOpen ||
+        gamePaused
+    ) return;
+    // CAPTURE ICE WOLF
+if (
+    currentLevel >= 7 &&
+    currentLevel <= 11 &&
+    gameProgress.tabletUnlocked
+) {
+    for (const wolf of iceWolves) {
+
+        const resting =
+            wolf.state === "chasing" &&
+            (300 - wolf.timer) % 180 >= 60;
+
+        if (!resting) continue;
+
+        const distance = Math.hypot(
+            player.x + player.width / 2 -
+            (wolf.x + wolf.width / 2),
+            player.y + player.height / 2 -
+            (wolf.y + wolf.height / 2)
+        );
+
+        if (distance < 100) {
+            discoverCreature("iceWolf");
+
+            if (absorbCreature("iceWolf")) {
+                startAbsorption(
+                    wolf.x + wolf.width / 2,
+                    wolf.y + wolf.height / 2
+                );
+
+                iceWolves.splice(
+                    iceWolves.indexOf(wolf), 1
+                );
+
+                return;
+            }
+        }
+    }
+}
+    // CAPTURE SLIP
+if (
+    currentLevel >= 7 &&
+    currentLevel <= 11 &&
+    gameProgress.tabletUnlocked
+) {
+    for (const slip of slips) {
+        const distance = Math.hypot(
+            player.x + player.width / 2 -
+            (slip.x + slip.width / 2),
+            player.y + player.height / 2 -
+            (slip.y + slip.height / 2)
+        );
+
+        if (distance < 80) {
+            discoverCreature("slip");
+
+            if (absorbCreature("slip")) {
+                startAbsorption(
+                    slip.x + slip.width / 2,
+                    slip.y + slip.height / 2
+                );
+
+                slips.splice(slips.indexOf(slip), 1);
+                return;
+            }
+        }
+    }
+}
+// CAPTURE BORP
+if (
+    currentLevel === 6 &&
+    gameProgress.tabletUnlocked &&
+    !borp.defeated &&
+    !borp.dying &&
+    borp.health === 1
+) {
+    const distance = Math.hypot(
+        player.x + player.width / 2 -
+        (borp.x + borp.width / 2),
+        player.y + player.height / 2 -
+        (borp.y + borp.height / 2)
+    );
+
+    if (distance < 120) {
+        discoverCreature("borp");
+
+        if (absorbCreature("borp")) {
+            startAbsorption(
+                borp.x + borp.width / 2,
+                borp.y + borp.height / 2
+            );
+
+            borp.defeated = true;
+            borp.dying = false;
+            coins[0].hidden = false;
+            return;
+        }
+    }
+}
+if (currentLevel !== 14) return;
+    for (const slug of magmaSlugs) {
+        console.log("Slug:", slug.alive, slug.shotsLeft);
+console.log("Tablet:", gameProgress.tabletUnlocked);
+console.log("Discovered:", gameProgress.discoveredCreatures);
+console.log("Captured:", gameProgress.capturedCreatures);
+        if (!slug.alive || slug.shotsLeft !== 1) continue;
+
+        const distance = Math.hypot(
+            player.x + player.width / 2 - slug.x,
+            player.y + player.height - slug.y
+        );
+
+        if (distance < 80) {
+            if (absorbCreature("magmaSlug")) {
+    startAbsorption(slug.x, slug.y - 10);
+    slug.alive = false;
+}
+
+            break;
+        }
+    }
+});
+let iceGiantCaptureStart = null;
+// SECRET ICE GIANT CAPTURE
+window.addEventListener("keydown", function(e) {
+    if (e.repeat || e.key.toLowerCase() !== "e") return;
+    if (currentLevel !== 12 || !iceGiant) return;
+
+    if (tabletMenuOpen || galaxyMapOpen || gamePaused) return;
+
+    if (iceGiant.phase !== 2) return;
+    if (iceGiant.health > 10 || iceGiant.health <= 0) return;
+
+    if (absorbCreature("iceGiant")) {
+    iceGiantCaptureStart = performance.now();
+    unlockAchievement("iceGiantAchievement");
+}
+});
+window.addEventListener("keydown", function(e) {
+    if (e.repeat) return;
+    if (e.key.toLowerCase() !== "e") return;
+
+    // Tablet is REQUIRED
+    if (!gameProgress.tabletUnlocked) return;
+
+    if (tabletMenuOpen || galaxyMapOpen || gamePaused) return;
+    if (currentLevel !== 3) return;
+
+    const distance = Math.hypot(
+        player.x + player.width / 2 -
+        (alien.x + alien.width / 2),
+
+        player.y + player.height / 2 -
+        (alien.y + alien.height / 2)
+    );
+
+    if (distance < 80) {
+        if (absorbCreature("zorp")) {
+            startAbsorption(
+                alien.x + alien.width / 2,
+                alien.y + alien.height / 2
+            );
+        }
+    }
+});
+window.addEventListener("keydown", function(e) {
+    if (e.repeat) return;
+    if (e.key.toLowerCase() !== "e") return;
+
+    if (!gameProgress.tabletUnlocked) return;
+    if (tabletMenuOpen || galaxyMapOpen || gamePaused) return;
+    if (currentLevel !== 4 || corp.defeated) return;
+
+    const distance = Math.hypot(
+        player.x + player.width / 2 -
+        (corp.x + corp.width / 2),
+
+        player.y + player.height / 2 -
+        (corp.y + corp.height / 2)
+    );
+
+    if (distance < 80) {
+        if (absorbCreature("corp")) {
+            coins[0].x = corp.x + corp.width / 2 - 10;
+coins[0].y = corp.y - 25;
+coins[0].hidden = false;
+            startAbsorption(
+                corp.x + corp.width / 2,
+                corp.y + corp.height / 2
+            );
+        }
+    }
+});
+let absorptionEffects = [];
+
+function startAbsorption(x, y) {
+    absorptionEffects.push({
+        x: x,
+        y: y,
+        start: performance.now(),
+        duration: 1000
+    });
+}
+
+function drawAbsorptionEffects() {
+    const now = performance.now();
+
+    absorptionEffects = absorptionEffects.filter(
+        effect => now - effect.start < effect.duration
+    );
+
+    for (const effect of absorptionEffects) {
+        const progress =
+            (now - effect.start) / effect.duration;
+
+        const targetX = player.x + player.width / 2;
+        const targetY = player.y + player.height / 2;
+
+        const x = effect.x +
+            (targetX - effect.x) * progress;
+
+        const y = effect.y +
+            (targetY - effect.y) * progress;
+
+        ctx.save();
+
+        // Glowing absorption beam
+        ctx.strokeStyle = "#66EEFF";
+        ctx.shadowColor = "#00CCFF";
+        ctx.shadowBlur = 20;
+        ctx.lineWidth = 4 * (1 - progress);
+
+        ctx.beginPath();
+        ctx.moveTo(effect.x, effect.y);
+        ctx.lineTo(targetX, targetY);
+        ctx.stroke();
+
+        // Shrinking energy orb
+        ctx.fillStyle = "#AAFFFF";
+        ctx.beginPath();
+        ctx.arc(x, y, 18 * (1 - progress),
+            0, Math.PI * 2);
+        ctx.fill();
+
+        // Swirling energy particles
+        for (let i = 0; i < 12; i++) {
+            const angle = i * Math.PI / 6 +
+                progress * 15;
+
+            const radius = 35 * (1 - progress);
+
+            ctx.fillStyle = "#44DDFF";
+            ctx.beginPath();
+            ctx.arc(
+                x + Math.cos(angle) * radius,
+                y + Math.sin(angle) * radius,
+                3, 0, Math.PI * 2
+            );
+            ctx.fill();
+        }
+
+        ctx.restore();
+    }
+}
+function releaseCreature(id) {
+    if (!gameProgress.capturedCreatures.includes(id)) {
+        return false;
+    }
+
+    if (id === "magmaSlug") {
+        if (currentLevel !== 14) {
+            alert("Return to the Magma Slug's habitat to release it!");
+            return false;
+        }
+
+        const ground = platforms.find(p =>
+            player.x >= p.x &&
+            player.x + player.width <= p.x + p.width
+        );
+
+        if (!ground) {
+            alert("Stand on solid ground to release your specimen!");
+            return false;
+        }
+
+        const spawnX = Math.max(
+            ground.x + 35,
+            Math.min(player.x + 100,
+                ground.x + ground.width - 35)
+        );
+
+        spawnMagmaSlug(
+            spawnX,
+            ground.x + 35,
+            ground.x + ground.width - 35
+        );
+
+        const slug = magmaSlugs[magmaSlugs.length - 1];
+        slug.shootCooldown = 180;
+    }
+
+    gameProgress.capturedCreatures =
+        gameProgress.capturedCreatures.filter(
+            creatureId => creatureId !== id
+        );
+
+    saveGameProgress();
+    return true;
+}
+function absorbCreature(id) {
+    if (!gameProgress.tabletUnlocked) return false;
+
+    if (!gameProgress.discoveredCreatures.includes(id))
+        return false;
+
+    if (gameProgress.capturedCreatures.includes(id))
+        return false;
+
+    gameProgress.capturedCreatures.push(id);
+    // FIRST SPECIMEN ACHIEVEMENT
+unlockAchievement("firstSpecimenAchievement");
+    saveGameProgress();
+
+    return true;
+}
 function discoverCreature(id) {
     if (!creatureDatabase.some(
         creature => creature.id === id
@@ -6008,22 +6946,33 @@ function discoverCreature(id) {
     c => c.id === id
 );
 
-discoveryMessage = creature.name;
-discoveryMessageUntil = performance.now() + 4000;
+if (currentLevel >= 13 && gameProgress.tabletUnlocked) {
+    discoveryMessage = creature.name;
+    discoveryMessageUntil = performance.now() + 4000;
+}
         saveGameProgress();
     }
 }
 
 window.addEventListener("keydown", function(e) {
     if (e.repeat) return;
+    if (e.key.toLowerCase() !== "t") return;
 
-    if (e.key.toLowerCase() === "t") {
-        if (!gameProgress.tabletUnlocked) return;
-        if (galaxyMapOpen) return;
-
-        tabletMenuOpen = !tabletMenuOpen;
+    // Always allow the tablet to close
+    if (tabletMenuOpen) {
+        tabletMenuOpen = false;
         selectedCreature = null;
+        return;
     }
+
+    // Check restrictions before opening
+    if (!gameProgress.tabletUnlocked) return;
+    if (galaxyMapOpen) return;
+    if (airlockAnimating) return;
+    if (researchDialogueOpen) return;
+
+    tabletMenuOpen = true;
+    selectedCreature = null;
 });
 window.addEventListener("keydown", function(e) {
     if (e.repeat) return;
@@ -6082,9 +7031,69 @@ canvas.addEventListener("click", function(e) {
     const mouseY =
         (e.clientY - rect.top) *
         canvas.height / rect.height;
+        // ACHIEVEMENTS BUTTON
+if (achievementsOpen) {
+    // Back button
+    if (mouseX >= 30 && mouseX <= 210 &&
+        mouseY >= 405 && mouseY <= 435) {
+        achievementsOpen = false;
+    }
+    return;
+}
+
+if (selectedCreature === null && !specimenViewOpen) {
+    if (mouseX >= canvas.width - 175 &&
+        mouseX <= canvas.width - 15 &&
+        mouseY >= 15 && mouseY <= 55) {
+
+        achievementsOpen = true;
+        return;
+    }
+}
+        // Handle specimen containment screen
+if (specimenViewOpen) {
+
+    // Back to record
+    if (
+        mouseX >= 30 &&
+        mouseX <= 210 &&
+        mouseY >= 405 &&
+        mouseY <= 435
+    ) {
+        specimenViewOpen = false;
+        return;
+    }
+
+    // Release specimen
+    if (
+        mouseX >= canvas.width - 230 &&
+        mouseX <= canvas.width - 30 &&
+        mouseY >= 405 &&
+        mouseY <= 435
+    ) {
+        if (confirm("Release this specimen?")) {
+           if (releaseCreature(selectedCreature)) {
+    specimenViewOpen = false;
+}
+        }
+        return;
+    }
+
+    // Block clicks on the previous page
+    return;
+}
 // Handle individual research pages
 if (selectedCreature !== null) {
-
+if (
+    mouseX >= canvas.width - 230 &&
+    mouseX <= canvas.width - 30 &&
+    mouseY >= 100 &&
+    mouseY <= 135 &&
+    gameProgress.capturedCreatures.includes(selectedCreature)
+) {
+    specimenViewOpen = true;
+    return;
+}
     // Back to database button
     if (
         mouseX >= 30 &&
@@ -6122,7 +7131,7 @@ if (
 }
     creatureDatabase.forEach((creature, i) => {
         const x = 30;
-        const y = 100 + i * 48;
+        const y = 100 + i * 48 - tabletScroll;
         const width = canvas.width - 60;
 
         if (
@@ -6140,7 +7149,216 @@ if (
         }
     });
 });
+let specimenViewOpen = false;
+function drawSpecimenView() {
+    const creature = creatureDatabase.find(
+        c => c.id === selectedCreature
+    );
+
+    if (!creature) return;
+
+    const time = performance.now() / 1000;
+    const cx = canvas.width / 2;
+
+    ctx.save();
+
+    // Background
+    ctx.fillStyle = "#09151f";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Title
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#66ddff";
+    ctx.font = "bold 26px Arial";
+    ctx.fillText(creature.name, cx, 45);
+
+    ctx.fillStyle = "#55ffaa";
+    ctx.font = "bold 16px Arial";
+    ctx.fillText("SPECIMEN ALIVE - CONTAINED", cx, 75);
+
+    // Glass capsule
+    ctx.shadowColor = "#00ccff";
+    ctx.shadowBlur = 20;
+    ctx.fillStyle = "#103d50";
+    ctx.strokeStyle = "#66ddff";
+    ctx.lineWidth = 3;
+
+    ctx.beginPath();
+    ctx.roundRect(cx - 65, 110, 130, 240, 35);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+
+    // Rising bubbles
+    for (let i = 0; i < 12; i++) {
+        const bubbleX = cx - 45 + (i * 23) % 90;
+        const bubbleY = 325 - (time * 35 + i * 21) % 190;
+
+        ctx.fillStyle = "rgba(150, 240, 255, 0.4)";
+        ctx.beginPath();
+        ctx.arc(bubbleX, bubbleY, 3 + i % 4,
+            0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // Floating Magma Slug
+    ctx.save();
+    ctx.translate(cx, 235 + Math.sin(time * 2) * 10);
+
+    if (creature.id === "devDuck") {
+
+    const bang = Math.sin(time * 18);
+    const hitting = Math.abs(bang) > 0.85;
+
+    ctx.save();
+    ctx.translate(bang * 22, 0);
+    ctx.rotate(bang * 0.15);
+
+    // Angry Dev Duck
+    ctx.font = "65px Arial";
+    ctx.fillText("🐥", 0, 20);
+
+    ctx.restore();
+
+    // Glass impact!
+    if (hitting) {
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 22px Arial";
+        ctx.fillText("BANG!", bang * 35, -50);
+    }
+
+    // Angry duck dialogue
+    ctx.fillStyle = "#ff5555";
+    ctx.font = "bold 16px Arial";
+
+    const messages = [
+        "LET ME OUT!",
+        "MY BREAD!!!",
+        "I AM THE DEVELOPER!",
+        "THIS IS A BUG!"
+    ];
+
+    ctx.fillText(
+        messages[Math.floor(time / 2) % messages.length],
+        0, -145
+    );
+
+} else if (creature.id === "magmaSlug") {
+        ctx.fillStyle = "#63392b";
+        ctx.strokeStyle = "#ff7722";
+        ctx.lineWidth = 3;
+
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 42, 22, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Lava cracks
+        ctx.beginPath();
+        ctx.moveTo(-20, -17);
+        ctx.lineTo(-10, 0);
+        ctx.lineTo(-22, 18);
+        ctx.moveTo(5, -20);
+        ctx.lineTo(0, 3);
+        ctx.lineTo(15, 19);
+        ctx.stroke();
+
+        // Eye stalks
+        for (const eyeX of [20, 35]) {
+            ctx.strokeStyle = "#995533";
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(eyeX, -8);
+            ctx.lineTo(eyeX, -32);
+            ctx.stroke();
+
+            ctx.fillStyle = "#ffdd44";
+            ctx.beginPath();
+            ctx.arc(eyeX, -32, 7, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = "#111111";
+            ctx.beginPath();
+            ctx.arc(eyeX + 2, -32, 3, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    } else {
+        ctx.fillStyle = "#66ddff";
+        ctx.font = "bold 40px Arial";
+        ctx.fillText("?", 0, 0);
+    }
+
+    ctx.restore();
+
+    // Metal capsule caps
+    ctx.fillStyle = "#526578";
+    ctx.fillRect(cx - 75, 100, 150, 30);
+    ctx.fillRect(cx - 75, 330, 150, 30);
+
+    // Blinking containment light
+    ctx.fillStyle = Math.sin(time * 4) > 0
+        ? "#55ffaa" : "#226644";
+
+    ctx.fillRect(cx - 20, 340, 40, 8);
+// DEV DUCK ESCAPE COUNTDOWN
+if (creature.id === "devDuck") {
+
+    const remaining = devDuckCaptureTime === null
+        ? 0
+        : Math.max(0, DEV_DUCK_ESCAPE_TIME -
+            (Date.now() - devDuckCaptureTime));
+
+    const seconds = Math.ceil(remaining / 1000);
+
+    const timerText =
+        String(Math.floor(seconds / 60)).padStart(2, "0") +
+        ":" +
+        String(seconds % 60).padStart(2, "0");
+
+    const timerColor = seconds <= 10
+        ? "#ff4444" : "#55ffaa";
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = timerColor;
+    ctx.font = "bold 18px Arial";
+
+    ctx.fillText("ESCAPE IN: " + timerText, cx, 380);
+
+    // Countdown progress bar
+    ctx.fillStyle = "#263544";
+    ctx.fillRect(cx - 100, 389, 200, 8);
+
+    ctx.fillStyle = timerColor;
+    ctx.fillRect(
+        cx - 100, 389,
+        200 * (remaining / DEV_DUCK_ESCAPE_TIME),
+        8
+    );
+}
+    // Back button
+    ctx.fillStyle = "#102d40";
+    ctx.fillRect(30, 405, 180, 30);
+
+    ctx.fillStyle = "#66ddff";
+    ctx.font = "bold 15px Arial";
+    ctx.fillText("Back to record", 120, 425);
+
+    // Release button
+    ctx.fillStyle = "#552233";
+    ctx.fillRect(canvas.width - 230, 405, 200, 30);
+
+    ctx.fillStyle = "#ff8888";
+    ctx.fillText("RELEASE SPECIMEN",
+        canvas.width - 130, 425);
+
+    ctx.restore();
+}
 function drawCreatureRecord() {
+    if (specimenViewOpen) {
+    drawSpecimenView();
+    return;
+}
     const creature = creatureDatabase.find(
         c => c.id === selectedCreature
     );
@@ -6157,7 +7375,20 @@ function drawCreatureRecord() {
     ctx.fillStyle = "#66ddff";
     ctx.font = "bold 16px Arial";
     ctx.fillText("< Back to database", 40, 123);
+if (gameProgress.capturedCreatures.includes(creature.id)) {
+    ctx.fillStyle = "#103d40";
+    ctx.fillRect(canvas.width - 230, 100, 200, 35);
 
+    ctx.strokeStyle = "#55ffaa";
+    ctx.strokeRect(canvas.width - 230, 100, 200, 35);
+
+    ctx.fillStyle = "#55ffaa";
+    ctx.font = "bold 16px Arial";
+    ctx.fillText(
+        "View Specimen",
+        canvas.width - 210, 123
+    );
+}
     // Creature name
     ctx.font = "bold 30px Arial";
     ctx.fillText(creature.name, 30, 175);
@@ -6227,7 +7458,213 @@ ctx.fillText("Edit research notes", 45, 425);
 
     ctx.restore();
 }
+const achievementDatabase = [
+    {
+    id: "breadWinnerAchievement",
+    name: "Bread Winner",
+    icon: "🍞",
+    description: "Steal a slice of Dev Duck's bread."
+},
+    {
+    id: "galacticExplorerAchievement",
+    name: "Galactic Explorer",
+    icon: "🌌",
+    description: "Visit every planet."
+},
+    {
+    id: "lavaZoologistAchievement",
+    name: "Lava Zoologist",
+    icon: "🌋",
+    description: "Deliver every Lava Planet creature."
+},
+    {
+    id: "followThatDuckAchievement",
+    name: "Follow That Duck!",
+    icon: "🐥",
+    description: "Follow Dev Duck to the escape portal."
+},
+    {
+    id: "iceGiantAchievement",
+    name: "HOW DID THAT FIT?!",
+    icon: "🧊",
+    description: "Capture the Ice Giant."
+},
+    {
+    id: "magmaExpressAchievement",
+    name: "Magma Express",
+    icon: "🐌",
+    description: "Ride a Magma Slug."
+    },
+    {
+        id: "firstSpecimenAchievement",
+        name: "First Specimen",
+        icon: "🧪",
+        description: "Capture your first creature."
+    },
+    {
+        id: "devDuckEscapeAchievement",
+        name: "The Great Duck Escape",
+        icon: "🐥",
+        description: "Witness Dev Duck escape containment."
+    },
+    {
+        id: "duckCollectorAchievement",
+        name: "Duck Collector",
+        icon: "🍞",
+        description: "Capture Dev Duck."
+    },
+    {
+        id: "behindTheCodeAchievement",
+        name: "Behind the Code",
+        icon: "💻",
+        description: "Discover Dev Duck's secret lab."
+    }
+];
+function drawAchievementPopup() {
+    if (!achievementPopup ||
+        Date.now() >= achievementPopupUntil) return;
+
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+    const x = canvas.width / 2 - 180;
+    const y = 55;
+
+    // Popup background
+    ctx.fillStyle = "#102d40";
+    ctx.fillRect(x, y, 360, 90);
+
+    // Golden border
+    ctx.strokeStyle = "#facc15";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x, y, 360, 90);
+
+    // Achievement title
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#facc15";
+    ctx.font = "bold 15px Arial";
+    ctx.fillText("🏆 ACHIEVEMENT UNLOCKED!",
+        canvas.width / 2, y + 22);
+
+    ctx.fillStyle = "white";
+    ctx.font = "bold 22px Arial";
+    ctx.fillText(
+        achievementPopup.icon + " " + achievementPopup.name,
+        canvas.width / 2, y + 49
+    );
+
+    ctx.font = "14px Arial";
+    ctx.fillText(achievementPopup.description,
+        canvas.width / 2, y + 73);
+
+    ctx.restore();
+}
+function visitPlanet(planetId) {
+    if (!gameProgress.visitedPlanets) {
+        gameProgress.visitedPlanets = [];
+    }
+
+    if (!gameProgress.visitedPlanets.includes(planetId)) {
+        gameProgress.visitedPlanets.push(planetId);
+        saveGameProgress();
+        const allPlanets = [
+    "scrapYard",
+    "icePlanet",
+    "lavaPlanet",
+    "moon"
+];
+
+if (allPlanets.every(planet =>
+    gameProgress.visitedPlanets.includes(planet)
+)) {
+    unlockAchievement("galacticExplorerAchievement");
+}
+    }
+}
+function unlockAchievement(id) {
+    if (gameProgress[id]) return;
+
+    const achievement = achievementDatabase.find(
+        a => a.id === id
+    );
+
+    if (!achievement) return;
+
+    gameProgress[id] = true;
+    saveGameProgress();
+
+    achievementPopup = achievement;
+    achievementPopupUntil = Date.now() + 4000;
+}
+function drawAchievements() {
+    ctx.save();
+
+    // Background
+    ctx.fillStyle = "#09151f";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Title
+    ctx.fillStyle = "#facc15";
+    ctx.font = "bold 30px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("🏆 ACHIEVEMENTS", canvas.width / 2, 45);
+    ctx.save();
+ctx.beginPath();
+ctx.rect(0, 75, canvas.width, 320);
+ctx.clip();
+// Draw achievement records
+achievementDatabase.forEach((achievement, i) => {
+
+    const y = 75 + i * 78 - achievementScroll;
+    const unlocked = gameProgress[achievement.id];
+
+    ctx.fillStyle = "#102d40";
+    ctx.fillRect(30, y, canvas.width - 60, 70);
+
+    ctx.strokeStyle = unlocked ? "#facc15" : "#344957";
+    ctx.strokeRect(30, y, canvas.width - 60, 70);
+
+    ctx.textAlign = "left";
+    ctx.font = "bold 20px Arial";
+    ctx.fillStyle = unlocked ? "#facc15" : "#778899";
+
+    ctx.fillText(
+        unlocked
+            ? achievement.icon + " " + achievement.name
+            : "🔒 ???",
+        50, y + 28
+    );
+
+    ctx.font = "14px Arial";
+    ctx.fillStyle = unlocked ? "#ffffff" : "#778899";
+
+    ctx.fillText(
+        unlocked
+            ? achievement.description
+            : "Secret achievement",
+        50, y + 52
+    );
+});
+ctx.restore();
+    // Back button
+    ctx.fillStyle = "#102d40";
+    ctx.fillRect(30, 405, 180, 30);
+
+    ctx.strokeStyle = "#66ddff";
+    ctx.strokeRect(30, 405, 180, 30);
+
+    ctx.fillStyle = "#66ddff";
+    ctx.textAlign = "center";
+    ctx.font = "bold 16px Arial";
+    ctx.fillText("← BACK", 120, 426);
+
+    ctx.restore();
+}
 function drawTabletMenu() {
+    if (achievementsOpen) {
+    drawAchievements();
+    return;
+}
     ctx.save();
 
     // Tablet background
@@ -6253,19 +7690,40 @@ function drawTabletMenu() {
         "Alien Creature Research Database",
         canvas.width / 2, 65
     );
+    // ACHIEVEMENTS BUTTON
+if (selectedCreature === null) {
+    ctx.fillStyle = "#263344";
+    ctx.fillRect(canvas.width - 175, 15, 160, 40);
+
+    ctx.strokeStyle = "#facc15";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(canvas.width - 175, 15, 160, 40);
+
+    ctx.fillStyle = "#facc15";
+    ctx.font = "bold 16px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText(
+        "🏆 Achievements",
+        canvas.width - 95, 41
+    );
+}
 if (selectedCreature !== null) {
     drawCreatureRecord();
     ctx.restore();
     return;
 }
     // Creature research records
+    ctx.save();
+ctx.beginPath();
+ctx.rect(0, 85, canvas.width, canvas.height - 130);
+ctx.clip();
 creatureDatabase.forEach((creature, i) => {
 
     const discovered =
         gameProgress.discoveredCreatures.includes(creature.id);
 
     const x = 30;
-    const y = 100 + i * 48;
+    const y = 100 + i * 48 - tabletScroll;
     const width = canvas.width - 60;
 
     // Record background
@@ -6299,7 +7757,7 @@ creatureDatabase.forEach((creature, i) => {
         x + width - 15, y + 25
     );
 });
-
+ctx.restore();
 ctx.textAlign = "center";
 
     ctx.font = "15px Arial";
@@ -6367,7 +7825,7 @@ const researchBases = [
     }
 ];
 
-const astronauts = [
+let astronauts = [
     {
         x: 1350,
         y: 360,
@@ -6555,7 +8013,7 @@ function drawAstronautDialogue() {
     ctx.restore();
 }
 function drawAstronauts() {
-    if (currentLevel !== 13) return;
+    if (currentLevel < 13) return;
 
     ctx.save();
 
@@ -6719,6 +8177,29 @@ function drawResearchBases() {
     ctx.restore();
 }
 function loadLevel13() {
+    astronautDialogueOpen = false;
+activeAstronaut = null;
+astronautDialogueText = "";
+
+astronauts = [
+    {
+        x: 1350,
+        y: 360,
+        width: 30,
+        height: 50,
+        name: "Astronaut 01",
+        role: "researcher"
+    },
+    {
+        x: 4750,
+        y: 360,
+        width: 30,
+        height: 50,
+        name: "Exit Guard",
+        role: "guard",
+        gemCost: 10
+    }
+];
     loadLevel8();
 
     currentLevel = 13;
@@ -6784,6 +8265,866 @@ gemTollPaid = false;
     player.y = 300;
     player.velocityY = 0;
     player.jumping = true;
+}
+let insideResearchCenter = false;
+let airlockAnimating = false;
+let airlockStart = 0;
+let airlockSwitched = false;
+function drawAirlockAnimation() {
+    const elapsed = performance.now() - airlockStart;
+    const progress = Math.min(elapsed / 3000, 1);
+
+    let closed;
+
+    if (progress < 0.25) {
+        closed = progress / 0.25;
+    } else if (progress < 0.75) {
+        closed = 1;
+    } else {
+        closed = 1 - (progress - 0.75) / 0.25;
+    }
+
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+    const doorWidth = canvas.width / 2;
+
+    // Sliding metal doors
+    ctx.fillStyle = "#78899b";
+
+    ctx.fillRect(
+        -doorWidth + doorWidth * closed,
+        0, doorWidth, canvas.height
+    );
+
+    ctx.fillRect(
+        canvas.width - doorWidth * closed,
+        0, doorWidth, canvas.height
+    );
+
+    // Warning lights
+    ctx.fillStyle = progress < 0.75
+        ? "#ff4444" : "#55ffaa";
+
+    ctx.shadowColor = ctx.fillStyle;
+    ctx.shadowBlur = 20;
+
+    ctx.beginPath();
+    ctx.arc(40, 40, 12, 0, Math.PI * 2);
+    ctx.arc(canvas.width - 40, 40, 12,
+        0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+
+    // Pressure status
+    ctx.fillStyle = "#102030";
+    ctx.fillRect(canvas.width / 2 - 150, 20, 300, 65);
+
+    ctx.fillStyle = "#66ddff";
+    ctx.textAlign = "center";
+    ctx.font = "bold 20px Arial";
+
+    ctx.fillText(
+        progress < 0.75
+            ? "EQUALIZING PRESSURE..."
+            : "PRESSURE STABLE",
+        canvas.width / 2, 58
+    );
+
+    ctx.restore();
+}
+function nearResearchAirlock() {
+    return currentLevel === 15 &&
+        Math.abs(player.x + player.width / 2 - 1200) < 65 &&
+        Math.abs(player.y + player.height - 410) < 50;
+}
+
+window.addEventListener("keydown", function(e) {
+    if (e.repeat || currentLevel !== 15) return;
+    if (e.key.toLowerCase() !== "e") return;
+    if (tabletMenuOpen || galaxyMapOpen) return;
+
+    if (nearResearchAirlock()) {
+       if (!airlockAnimating) {
+    airlockAnimating = true;
+    airlockStart = performance.now();
+    airlockSwitched = false;
+}
+    }
+});
+function drawResearchInterior() {
+    if (currentLevel !== 15 || !insideResearchCenter) return;
+
+    ctx.save();
+
+    // Interior walls
+    ctx.fillStyle = "#263545";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Metal wall panels
+    const offset = cameraX % 200;
+
+    for (let x = -offset; x < canvas.width; x += 200) {
+        ctx.fillStyle = "#34485c";
+        ctx.fillRect(x + 5, 60, 190, 340);
+
+        ctx.strokeStyle = "#526578";
+        ctx.strokeRect(x + 5, 60, 190, 340);
+    }
+
+    // Ceiling
+    ctx.fillStyle = "#152330";
+    ctx.fillRect(0, 0, canvas.width, 55);
+
+    // Ceiling lights
+    for (let x = -offset; x < canvas.width; x += 200) {
+        ctx.shadowColor = "#66ddff";
+        ctx.shadowBlur = 20;
+        ctx.fillStyle = "#bbf5ff";
+        ctx.fillRect(x + 40, 45, 120, 8);
+    }
+
+    ctx.shadowBlur = 0;
+
+    // Floor
+    ctx.fillStyle = "#718096";
+    ctx.fillRect(0, 410, canvas.width, 40);
+
+    ctx.fillStyle = "#66ddff";
+    ctx.fillRect(0, 410, canvas.width, 3);
+
+    ctx.restore();
+}
+let researchDialogueOpen = false;
+
+function nearResearchReception() {
+    return currentLevel === 15 &&
+        insideResearchCenter &&
+        Math.abs(player.x + player.width / 2 - 1500) < 120 &&
+        Math.abs(player.y + player.height - 410) < 60;
+}
+
+window.addEventListener("keydown", function(e) {
+    if (e.repeat || airlockAnimating) return;
+
+    if (e.key.toLowerCase() === "e") {
+        if (tabletMenuOpen || galaxyMapOpen || gamePaused) return;
+
+        if (researchDialogueOpen) {
+            researchDialogueOpen = false;
+            return;
+        }
+
+        if (nearResearchReception()) {
+            researchDialogueOpen = true;
+        }
+    }
+});
+let researchDeliveryMessage = "";
+
+function deliverResearchCreatures() {
+    const captured = gameProgress.capturedCreatures;
+
+    if (captured.length === 0) {
+        researchDeliveryMessage = "No specimens to deliver!";
+        return;
+    }
+
+    let delivered = 0;
+
+    for (const id of captured) {
+        if (!gameProgress.deliveredCreatures.includes(id)) {
+            gameProgress.deliveredCreatures.push(id);
+            delivered++;
+        }
+    }
+// LAVA ZOOLOGIST ACHIEVEMENT
+const lavaCreatures = creatureDatabase.filter(
+    creature => creature.world === 3 &&
+    creature.id !== "devDuck"
+);
+
+if (lavaCreatures.every(creature =>
+    gameProgress.deliveredCreatures.includes(creature.id)
+)) {
+    unlockAchievement("lavaZoologistAchievement");
+}
+    gameProgress.capturedCreatures = [];
+    saveGameProgress();
+
+    researchDeliveryMessage =
+        delivered + " specimen(s) safely transferred!";
+}
+canvas.addEventListener("click", function(e) {
+    if (!researchDialogueOpen ||
+        currentLevel !== 15 ||
+        !insideResearchCenter) return;
+
+    const rect = canvas.getBoundingClientRect();
+
+    const mouseX =
+        (e.clientX - rect.left) *
+        canvas.width / rect.width;
+
+    const mouseY =
+        (e.clientY - rect.top) *
+        canvas.height / rect.height;
+
+    if (mouseX >= 45 && mouseX <= 275 &&
+        mouseY >= 315 && mouseY <= 350) {
+
+        deliverResearchCreatures();
+    }
+});
+function drawResearchDialogue() {
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+    ctx.fillStyle = "rgba(0,0,0,0.65)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "#172635";
+    ctx.fillRect(25, 65, canvas.width - 50, 320);
+
+    ctx.strokeStyle = "#66ddff";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(25, 65, canvas.width - 50, 320);
+
+    ctx.fillStyle = "#66ddff";
+    ctx.font = "bold 24px Arial";
+    ctx.textAlign = "left";
+    ctx.fillText("Dr. Nova", 45, 105);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "16px Arial";
+
+    const lines = [
+        "An astronaut from Earth? Incredible!",
+        "Welcome to the Lunar Research Center.",
+        "We study creatures from across the galaxy.",
+        "Your tablet can transport living specimens.",
+        "Bring us one of every species you discover."
+    ];
+
+    lines.forEach((line, i) => {
+        ctx.fillText(line, 45, 145 + i * 25);
+    });
+
+    ctx.fillStyle = "#66ddff";
+    ctx.fillText(
+        "Specimens delivered: " +
+        gameProgress.deliveredCreatures.length +
+        " / " + creatureDatabase.length,
+        45, 300
+    );
+
+    ctx.fillStyle = "#aabbcc";
+    ctx.fillStyle = "#245c48";
+ctx.fillRect(45, 315, 230, 35);
+
+ctx.strokeStyle = "#55ff99";
+ctx.strokeRect(45, 315, 230, 35);
+
+ctx.fillStyle = "#ffffff";
+ctx.font = "bold 16px Arial";
+ctx.fillText("Deliver all specimens", 58, 338);
+
+ctx.fillStyle = "#aabbcc";
+ctx.font = "14px Arial";
+ctx.fillText("Press E to close", 45, 375);
+
+ctx.fillStyle = "#55ff99";
+ctx.fillText(researchDeliveryMessage, 45, 275);
+
+    ctx.restore();
+}
+function drawCreatureHabitats() {
+    if (currentLevel !== 15 || !insideResearchCenter) return;
+
+    ctx.save();
+
+    creatureDatabase.forEach((creature, i) => {
+        const x = 1750 + i * 280;
+        const y = 190;
+
+        const occupied =
+            gameProgress.deliveredCreatures.includes(creature.id);
+
+        const color = creature.world === 3
+            ? "#ff8833"
+            : creature.world === 2
+                ? "#88ddff"
+                : "#55ff99";
+
+        // Chamber glass
+        ctx.fillStyle = "#142b3d";
+        ctx.fillRect(x, y, 220, 200);
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(x, y, 220, 200);
+
+        // Metal base and roof
+        ctx.fillStyle = "#8999aa";
+        ctx.fillRect(x - 5, y - 10, 230, 20);
+        ctx.fillRect(x - 5, y + 190, 230, 30);
+
+        // Status light
+        ctx.fillStyle = occupied ? "#55ff99" : "#ff4444";
+        ctx.shadowColor = ctx.fillStyle;
+        ctx.shadowBlur = 12;
+
+        ctx.beginPath();
+        ctx.arc(x + 200, y - 1, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+
+        // Creature name
+        ctx.textAlign = "center";
+        ctx.font = "bold 18px Arial";
+        ctx.fillStyle = color;
+        ctx.fillText(creature.name, x + 110, y - 25);
+
+        // Chamber status
+        ctx.font = "bold 15px Arial";
+        ctx.fillStyle = occupied ? "#55ff99" : "#8899aa";
+
+        ctx.fillText(
+            occupied ? "SPECIMEN SECURED" : "AWAITING SPECIMEN",
+            x + 110, y + 110
+        );
+    });
+
+    ctx.restore();
+}
+function drawResearchReception() {
+    if (currentLevel !== 15 || !insideResearchCenter) return;
+
+    ctx.save();
+
+    // Interior airlock
+    ctx.fillStyle = "#172330";
+    ctx.fillRect(1155, 280, 90, 130);
+
+    ctx.strokeStyle = "#66ddff";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(1155, 280, 90, 130);
+
+    ctx.fillStyle = "#66ddff";
+    ctx.fillRect(1198, 280, 4, 130);
+
+    ctx.textAlign = "center";
+    ctx.font = "bold 16px Arial";
+    ctx.fillText("AIRLOCK", 1200, 265);
+
+    if (nearResearchAirlock()) {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText("Press E to exit", 1200, 245);
+    }
+
+    // Reception sign
+    ctx.fillStyle = "#142333";
+    ctx.fillRect(1350, 180, 300, 50);
+
+    ctx.fillStyle = "#66ddff";
+    ctx.font = "bold 22px Arial";
+    ctx.fillText("RECEPTION", 1500, 212);
+
+    // Astronaut receptionist
+    ctx.fillStyle = "#eeeeee";
+    ctx.fillRect(1480, 345, 40, 65);
+
+    // Helmet
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(1500, 330, 23, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Golden visor
+    ctx.fillStyle = "#b58a35";
+    ctx.beginPath();
+    ctx.ellipse(1500, 330, 18, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Visor reflection
+    ctx.fillStyle = "#ffe5a0";
+    ctx.fillRect(1488, 323, 15, 4);
+
+    // Reception desk
+    ctx.fillStyle = "#8999aa";
+    ctx.fillRect(1360, 365, 280, 45);
+
+    ctx.fillStyle = "#c5d0df";
+    ctx.fillRect(1350, 355, 300, 12);
+
+    ctx.fillStyle = "#66ddff";
+    ctx.fillRect(1370, 380, 260, 4);
+
+    // Computer monitor
+    ctx.fillStyle = "#101b29";
+    ctx.fillRect(1540, 315, 65, 35);
+
+    ctx.fillStyle = "#55ff99";
+    ctx.fillRect(1545, 320, 55, 25);
+
+    ctx.fillStyle = "#778899";
+    ctx.fillRect(1565, 350, 15, 5);
+ctx.fillStyle = "#66ddff";
+ctx.font = "bold 14px Arial";
+ctx.textAlign = "center";
+ctx.fillText("Dr. Nova", 1500, 295);
+
+if (nearResearchReception()) {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText("Press E to talk", 1500, 270);
+}
+    ctx.restore();
+}
+function drawMoonResearchCenter() {
+    drawResearchReception();
+    drawCreatureHabitats();
+    if (currentLevel !== 15 || insideResearchCenter) return;
+
+    ctx.save();
+    ctx.translate(900, 410);
+
+    // Main building
+    ctx.fillStyle = "#8996a8";
+    ctx.fillRect(0, -180, 600, 180);
+
+    // Dark metal foundation
+    ctx.fillStyle = "#394657";
+    ctx.fillRect(0, -20, 600, 20);
+
+    // Roof
+    ctx.fillStyle = "#c5d0df";
+    ctx.fillRect(-10, -190, 620, 15);
+
+    // Observation dome
+    ctx.fillStyle = "#24506b";
+    ctx.beginPath();
+    ctx.arc(300, -190, 100, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = "#66ddff";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Glowing windows
+    for (let i = 0; i < 6; i++) {
+        ctx.fillStyle = "#24394d";
+        ctx.fillRect(25 + i * 95, -150, 75, 50);
+
+        ctx.fillStyle = "#66ddff";
+        ctx.fillRect(30 + i * 95, -145, 65, 40);
+    }
+
+    // Airlock
+    ctx.fillStyle = "#263545";
+    ctx.fillRect(255, -90, 90, 90);
+
+    ctx.strokeStyle = "#66ddff";
+    ctx.strokeRect(255, -90, 90, 90);
+
+    ctx.fillStyle = "#66ddff";
+    ctx.fillRect(298, -90, 4, 90);
+
+    // Communications antenna
+    ctx.fillStyle = "#c5d0df";
+    ctx.fillRect(500, -270, 6, 80);
+
+    ctx.fillStyle = Math.sin(performance.now() / 300) > 0
+        ? "#ff3333" : "#662222";
+
+    ctx.beginPath();
+    ctx.arc(503, -270, 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Building sign
+    ctx.fillStyle = "#102030";
+    ctx.fillRect(120, -85, 125, 50);
+
+    ctx.fillStyle = "#66ddff";
+    ctx.textAlign = "center";
+    ctx.font = "bold 15px Arial";
+    ctx.fillText("RESEARCH", 182, -65);
+    ctx.fillText("CENTER", 182, -45);
+if (nearResearchAirlock()) {
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 16px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("Press E to enter", 300, -100);
+}
+    ctx.restore();
+}
+// DEV DUCK SECRET LAB
+const DEV_DUCK_MOON_LEVEL = 15;
+
+let insideDevDuckLab = false;
+let devDuckCaptureTime = null;
+let devDuckEscaping = false;
+let devDuckWarningUntil = 0;
+let devDuckEscapeLevel = null;
+let devDuckExitedLab = false;
+let devDuckEscaped = false;
+let devDuckEscapeX = 0;
+let devDuckEscapeY = 378;
+const DEV_DUCK_ESCAPE_TIME = 60000;
+
+const devDuckHatch = {
+    x: 3650,
+    y: 400,
+    width: 70,
+    height: 10
+};
+function drawDevDuckHatch() {
+    if (currentLevel !== DEV_DUCK_MOON_LEVEL) return;
+    if (insideDevDuckLab) return;
+
+    ctx.save();
+
+    const x = devDuckHatch.x - cameraX;
+    const y = devDuckHatch.y;
+
+    // Metal hatch
+    ctx.fillStyle = "#475569";
+    ctx.fillRect(x, y, 70, 10);
+
+    // Metal outline
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, 70, 10);
+
+    // Hatch handle
+    ctx.fillStyle = "#cbd5e1";
+    ctx.fillRect(x + 27, y - 5, 16, 5);
+
+    // Tiny yellow duck symbol
+    ctx.fillStyle = "#facc15";
+    ctx.fillRect(x + 32, y + 2, 6, 5);
+
+    ctx.restore();
+}
+window.addEventListener("keydown", function(e) {
+    if (e.repeat) return;
+    if (e.key.toLowerCase() !== "e") return;
+    if (currentLevel !== DEV_DUCK_MOON_LEVEL) return;
+    if (gamePaused || tabletMenuOpen || galaxyMapOpen) return;
+    if (insideResearchCenter || airlockAnimating) return;
+
+    if (insideDevDuckLab) {
+
+    // ABSORB DEV DUCK!
+    const duckX = canvas.width - 240;
+
+    if (Math.abs(player.x + player.width / 2 - duckX) < 65 &&
+    !devDuckEscaping &&
+    !devDuckEscaped) {
+        discoverCreature("devDuck");
+
+        if (absorbCreature("devDuck")) {
+            devDuckCaptureTime = Date.now();
+            unlockAchievement("duckCollectorAchievement");
+            console.log("DEV DUCK CAPTURED!");
+        }
+
+        return;
+    }
+// BREAD WINNER ACHIEVEMENT
+if (player.x >= 80 && player.x <= 260) {
+    unlockAchievement("breadWinnerAchievement");
+    return;
+}
+    if (player.x < 80) {
+        insideDevDuckLab = false;
+
+        player.x = devDuckHatch.x;
+        player.y = 410 - player.height;
+        player.velocityY = 0;
+        player.jumping = false;
+
+        cameraX = Math.max(
+            0,
+            player.x - canvas.width / 2
+        );
+    }
+    return;
+}
+
+    const distance = Math.abs(
+        player.x + player.width / 2 -
+        (devDuckHatch.x + devDuckHatch.width / 2)
+    );
+
+    if (distance < 45 &&
+        Math.abs(player.y + player.height - 410) < 20) {
+        insideDevDuckLab = true;
+        unlockAchievement("behindTheCodeAchievement");
+
+player.x = 40;
+player.y = 410 - player.height;
+player.velocityY = 0;
+player.jumping = false;
+
+cameraX = 0;
+    }
+});
+function drawDevDuckWarning() {
+
+    if (Date.now() >= devDuckWarningUntil) return;
+
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+    ctx.fillStyle = "rgba(100, 0, 0, 0.85)";
+    ctx.fillRect(0, 65, canvas.width, 100);
+
+    ctx.textAlign = "center";
+
+    ctx.fillStyle = "#ff4444";
+    ctx.font = "bold 28px Arial";
+    ctx.fillText("⚠ CONTAINMENT BREACH ⚠",
+        canvas.width / 2, 105);
+
+    ctx.fillStyle = "white";
+    ctx.font = "18px Arial";
+    ctx.fillText("DEV DUCK HAS ESCAPED!",
+        canvas.width / 2, 140);
+
+    ctx.restore();
+}
+function drawDevDuckLab() {
+    ctx.save();
+
+    // Underground walls
+    ctx.fillStyle = "#263344";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Metal floor
+    ctx.fillStyle = "#64748b";
+    ctx.fillRect(0, 410, canvas.width, 40);
+
+    // Lab title
+    ctx.fillStyle = "#67e8f9";
+    ctx.font = "bold 28px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("DEV DUCK HQ", canvas.width / 2, 50);
+
+    // Bread storage
+    ctx.fillStyle = "#795548";
+    ctx.fillRect(80, 200, 180, 210);
+
+    ctx.font = "35px Arial";
+
+    for (let i = 0; i < 12; i++) {
+        ctx.fillText(
+            "🍞",
+            110 + (i % 3) * 60,
+            240 + Math.floor(i / 3) * 45
+        );
+    }
+
+    ctx.fillStyle = "white";
+    ctx.font = "18px Arial";
+    ctx.fillText("FOOD: ∞", 170, 185);
+
+    // Water tank
+    ctx.fillStyle = "#172a3b";
+    ctx.fillRect(300, 180, 100, 230);
+
+    ctx.fillStyle = "#38bdf8";
+    ctx.fillRect(305, 295, 90, 110);
+
+    ctx.strokeStyle = "#94a3b8";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(300, 180, 100, 230);
+
+    ctx.fillStyle = "white";
+    ctx.fillText("WATER: ∞ / 2", 350, 165);
+// DEV DUCK GAMING STATION
+const deskX = canvas.width - 280;
+
+// Gaming desk
+ctx.fillStyle = "#795548";
+ctx.fillRect(deskX, 320, 240, 15);
+ctx.fillRect(deskX + 10, 335, 15, 75);
+ctx.fillRect(deskX + 215, 335, 15, 75);
+
+// Computer monitor
+ctx.fillStyle = "#111827";
+ctx.fillRect(deskX + 90, 205, 140, 95);
+
+// Computer screen
+ctx.fillStyle = "#071329";
+ctx.fillRect(deskX + 98, 213, 124, 79);
+
+// Monitor stand
+ctx.fillStyle = "#64748b";
+ctx.fillRect(deskX + 150, 300, 20, 20);
+
+// Tiny Captain Pixel game
+ctx.fillStyle = "#94a3b8";
+ctx.fillRect(deskX + 98, 275, 124, 17);
+
+ctx.font = "22px Arial";
+ctx.fillText("👨‍🚀", deskX + 130, 274);
+ctx.fillText("🪙", deskX + 190, 260);
+
+// Keyboard
+ctx.fillStyle = "#334155";
+ctx.fillRect(deskX + 80, 310, 80, 10);
+
+// DEV DUCK HIMSELF
+if (!gameProgress.capturedCreatures.includes("devDuck") &&
+    !devDuckEscaping &&
+    !devDuckEscaped) {
+    ctx.font = "65px Arial";
+    ctx.fillText("🐥", deskX + 40, 315);
+
+    ctx.font = "16px Arial";
+    ctx.fillStyle = "#facc15";
+    ctx.fillText("DEV DUCK", deskX + 40, 245);
+}
+// DRAW DEV DUCK ESCAPING THE LAB
+if (devDuckEscaping && !devDuckExitedLab) {
+
+    ctx.save();
+
+    ctx.translate(devDuckEscapeX, devDuckEscapeY);
+
+    ctx.rotate(Math.sin(performance.now() / 65) * 0.15);
+
+    ctx.font = "42px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("🐥", 0, 25);
+
+    ctx.restore();
+}
+// LAB EXIT
+ctx.fillStyle = "#111827";
+ctx.fillRect(10, 310, 60, 100);
+
+ctx.strokeStyle = "#94a3b8";
+ctx.lineWidth = 3;
+ctx.strokeRect(10, 310, 60, 100);
+
+ctx.fillStyle = "#22c55e";
+ctx.font = "bold 14px Arial";
+ctx.textAlign = "center";
+ctx.fillText("EXIT", 40, 300);
+ctx.fillText("Press E", 40, 285);
+    ctx.restore();
+}
+function loadLevel15() {
+    insideResearchCenter = false;
+airlockAnimating = false;
+airlockSwitched = false;
+    loadLevel14();
+
+    currentLevel = 15;
+    worldWidth = 4000;
+    cameraX = 0;
+
+    // Peaceful research zone
+    magmaSlugs = [];
+    slugFireTrails = [];
+    slugLavaBalls = [];
+    lavaPools = [];
+    lavaFireballs = [];
+    spikes = [];
+    coins = [];
+    astronauts = [];
+
+    gemTollPaid = true;
+
+    // Moon surface
+    platforms = [
+        {
+            x: 0,
+            y: 410,
+            width: 4000,
+            height: 40
+        }
+    ];
+
+    // Player arrival
+    player.x = 60;
+    player.y = 300;
+    player.velocityY = 0;
+    player.jumping = true;
+
+    finishFlag.x = 3850;
+    finishFlag.y = 340;
+}
+function loadLevel14() {
+    loadLevel13();
+
+    currentLevel = 14;
+    astronauts = [
+    {
+        x: 350,
+        y: 360,
+        width: 30,
+        height: 50,
+        name: "Creature Researcher",
+        role: "researcher"
+    },
+    {
+        x: 5750,
+        y: 360,
+        width: 30,
+        height: 50,
+        name: "Exit Guard",
+        role: "guard",
+        gemCost: 15
+    }
+];
+    magmaSlugs = [];
+slugFireTrails = [];
+slugLavaBalls = [];
+
+spawnMagmaSlug(1450, 1050, 1900);
+spawnMagmaSlug(2650, 2150, 3100);
+spawnMagmaSlug(3850, 3350, 4400);
+spawnMagmaSlug(5200, 4650, 5650);
+    worldWidth = 6000;
+    cameraX = 0;
+
+    platforms = [
+        {x: 0, y: 410, width: 900, height: 40},
+        {x: 1000, y: 410, width: 1000, height: 40},
+        {x: 2100, y: 410, width: 1100, height: 40},
+        {x: 3300, y: 410, width: 1200, height: 40},
+        {x: 4600, y: 410, width: 1400, height: 40}
+    ];
+
+    lavaPools = [
+        {x: 900, y: 410, width: 100},
+        {x: 2000, y: 410, width: 100},
+        {x: 3200, y: 410, width: 100},
+        {x: 4500, y: 410, width: 100}
+    ];
+
+    coins = [];
+
+    for (let i = 0; i < 5; i++) {
+        for (let j = 0; j < 4; j++) {
+            coins.push({
+                x: platforms[i].x + 200 + j * 150,
+                y: 370,
+                collected: false
+            });
+        }
+    }
+
+    finishFlag.x = 5850;
+    finishFlag.y = 340;
+
+    player.x = 60;
+    player.y = 300;
 }
 // Game loop
 // ROCKET PARKED ON THE FROZEN PLANET!
@@ -6905,6 +9246,171 @@ function drawGemHUD() {
 }
 
 function gameLoop() {
+    // DEV DUCK CONTAINMENT BREACH
+if (
+    devDuckCaptureTime !== null &&
+    Date.now() - devDuckCaptureTime >= DEV_DUCK_ESCAPE_TIME
+) {
+    devDuckCaptureTime = null;
+
+    if (gameProgress.capturedCreatures.includes("devDuck")) {
+        releaseCreature("devDuck");
+
+        devDuckEscaping = true;
+        devDuckWarningUntil = Date.now() + 4000;
+        devDuckEscapeLevel = currentLevel;
+devDuckExitedLab = false;
+        devDuckEscapeX = player.x;
+        tabletMenuOpen = false;
+specimenViewOpen = false;
+selectedCreature = null;
+galaxyMapOpen = false;
+gamePaused = false;
+        devDuckEscapeY = 378;
+
+        console.log("CONTAINMENT BREACH! DEV DUCK ESCAPED!");
+    }
+}
+// DEV DUCK LAB ESCAPE
+if (devDuckEscaping &&
+    insideDevDuckLab &&
+    !devDuckExitedLab) {
+
+    devDuckEscapeX -= 7;
+
+    devDuckEscapeY = 378 -
+        Math.abs(Math.sin(performance.now() / 65)) * 12;
+
+    // Duck reaches the lab exit
+    if (devDuckEscapeX <= 40) {
+        devDuckEscapeX = devDuckHatch.x;
+        devDuckExitedLab = true;
+    }
+}
+// DEV DUCK ESCAPES IF PLAYER LEAVES
+if (devDuckEscaping &&
+    currentLevel !== devDuckEscapeLevel) {
+
+    devDuckEscaping = false;
+    devDuckEscaped = true;
+    unlockAchievement("devDuckEscapeAchievement");
+saveGameProgress();
+
+    console.log("DEV DUCK ESCAPED THE PLANET!");
+}
+// DEV DUCK ESCAPE RUN
+if (devDuckEscaping &&
+    (!insideDevDuckLab || devDuckExitedLab) &&
+    !gamePaused &&
+    !tabletMenuOpen &&
+    !galaxyMapOpen) { 
+    const direction = Math.sign(finishFlag.x - devDuckEscapeX);
+
+    devDuckEscapeX += direction * 7;
+
+    devDuckEscapeY = 378 -
+        Math.abs(Math.sin(performance.now() / 65)) * 12;
+
+    // Duck reaches the portal!
+    if (Math.abs(devDuckEscapeX - finishFlag.x) < 10) {
+        devDuckEscaping = false;
+        devDuckEscaped = true;
+unlockAchievement("devDuckEscapeAchievement");
+saveGameProgress();
+// FOLLOW THAT DUCK ACHIEVEMENT
+if (!insideDevDuckLab &&
+    Math.abs(player.x - devDuckEscapeX) < 150) {
+
+    unlockAchievement("followThatDuckAchievement");
+}
+        console.log("DEV DUCK REACHED THE PORTAL!");
+    }
+}
+    // DEV DUCK LAB MOVEMENT
+if (currentLevel === DEV_DUCK_MOON_LEVEL &&
+    insideDevDuckLab &&
+    !tabletMenuOpen &&
+    !galaxyMapOpen &&
+    !gamePaused) {
+
+    if (keys["ArrowLeft"]) {
+        player.x -= player.speed;
+        facingRight = false;
+    }
+
+    if (keys["ArrowRight"]) {
+        player.x += player.speed;
+        facingRight = true;
+    }
+
+    // Jump!
+    if (keys["Space"] && !player.jumping) {
+        player.velocityY = jumpPower;
+        player.jumping = true;
+    }
+
+    // Gravity
+    player.velocityY += gravity;
+    player.y += player.velocityY;
+
+    // Land on the lab floor
+    if (player.y + player.height >= 410) {
+        player.y = 410 - player.height;
+        player.velocityY = 0;
+        player.jumping = false;
+    }
+
+    // Keep Captain Pixel inside the lab
+    player.x = Math.max(
+        0,
+        Math.min(player.x, canvas.width - player.width)
+    );
+
+    cameraX = 0;
+// DISCOVER DEV DUCK
+const duckX = canvas.width - 240;
+
+if (Math.abs(player.x + player.width / 2 - duckX) < 120) {
+    discoverCreature("devDuck");
+}
+   draw();
+   drawDevDuckWarning();
+   drawAchievementPopup();
+drawDiscoveryNotification();
+requestAnimationFrame(gameLoop);
+return;
+}
+    if (researchDialogueOpen &&
+    currentLevel === 15 &&
+    insideResearchCenter) {
+
+    draw();
+    drawResearchDialogue();
+
+    requestAnimationFrame(gameLoop);
+    return;
+}
+    if (airlockAnimating && currentLevel === 15) {
+    const elapsed = performance.now() - airlockStart;
+
+    // Switch rooms while the doors are closed
+    if (elapsed >= 1500 && !airlockSwitched) {
+        insideResearchCenter = !insideResearchCenter;
+        airlockSwitched = true;
+    }
+
+    // Draw the environment and airlock
+    draw();
+    drawAirlockAnimation();
+
+    // Finish the animation
+    if (elapsed >= 3000) {
+        airlockAnimating = false;
+    }
+
+    requestAnimationFrame(gameLoop);
+    return;
+}
     if (astronautDialogueOpen && currentLevel >= 13) {
     draw();
     drawAstronautDialogue();
@@ -7325,7 +9831,8 @@ if (endingTime >= 7500) {
         drawGemHUD();
         drawDiscoveryNotification();
     }
-
+drawDevDuckWarning();
+drawAchievementPopup();
     requestAnimationFrame(gameLoop);
 }
 
