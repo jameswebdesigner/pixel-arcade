@@ -48,7 +48,7 @@ worldVictoryMusic.loop = false;
 // COSMIC COSTUME SHOP
 let shopOpen = false;
 let goldenCostume = false;
-let goldenPurchased = localStorage.getItem("goldenPurchased") === "true";
+let goldenPurchased = false;
 let shopCoins = 0;
 
 // BORP - LEVEL 6 BOSS
@@ -98,7 +98,8 @@ if (
     mouseY <= 295
 ) {
     goldenCostume = false;
-    return;
+saveGameProgress();
+return; 
 }
     // Golden Astronaut button
     if (
@@ -109,11 +110,13 @@ mouseY <= 295
     ) {
         if (goldenPurchased) {
     goldenCostume = !goldenCostume;
+    saveGameProgress();
 } else if (shopCoins >= 25) {
     shopCoins -= 25;
     goldenPurchased = true;
     localStorage.setItem("goldenPurchased", "true");
     goldenCostume = true;
+    saveGameProgress();
 }
     }
 });
@@ -877,9 +880,15 @@ if (coin.collected || coin.hidden) continue;
 
 if (currentLevel >= 13) {
     gems += 1;
+    if (!developerMode) {
+    saveGameProgress();
+}
 } else {
     score += 1;
     shopCoins += 1;
+    if (!developerMode) {
+    saveGameProgress();
+}
 }
     }
 }
@@ -1010,6 +1019,9 @@ if (!portalTraveling) {
     if (currentLevel < 13) {
     score += 10;
     shopCoins += 10;
+    if (!developerMode) {
+    saveGameProgress();
+}
 }
 }
 
@@ -5543,7 +5555,30 @@ rocketLandingStart = performance.now();
 // PERMANENT SAVE SYSTEM
 
 const SAVE_KEY = "captainPixelSave";
+const SAVE_SLOT_COUNT = 3;
 
+let activeSaveSlot = 1;
+let saveSelectionOpen = false;
+
+function getSaveSlotKey(slot) {
+    return SAVE_KEY + "_slot_" + slot;
+}
+// MIGRATE ORIGINAL SAVE TO SLOT 1
+function migrateOriginalSave() {
+    if (localStorage.getItem(SAVE_KEY + "_migrated") === "true") {
+        return;
+    }
+
+    const originalSave = localStorage.getItem(SAVE_KEY);
+
+    if (originalSave && !localStorage.getItem(getSaveSlotKey(1))) {
+        localStorage.setItem(getSaveSlotKey(1), originalSave);
+    }
+
+    localStorage.setItem(SAVE_KEY + "_migrated", "true");
+}
+
+migrateOriginalSave();
 function createNewSave() {
     return {
         highestWorld: 1,
@@ -5560,7 +5595,7 @@ deliveredCreatures: []
 
 function loadGameProgress() {
     try {
-        const saved = localStorage.getItem(SAVE_KEY);
+        const saved = localStorage.getItem(getSaveSlotKey(activeSaveSlot));
 
         if (saved) {
             return {
@@ -5576,10 +5611,140 @@ function loadGameProgress() {
 }
 
 let gameProgress = loadGameProgress();
+canvas.addEventListener("click", function(event) {
+    if (!saveSelectionOpen) return;
 
+    const rect = canvas.getBoundingClientRect();
+
+    const mouseX = (event.clientX - rect.left) *
+        canvas.width / rect.width;
+
+    const mouseY = (event.clientY - rect.top) *
+        canvas.height / rect.height;
+
+    for (let slot = 1; slot <= SAVE_SLOT_COUNT; slot++) {
+        const x = canvas.width / 2 - 230;
+        const y = 75 + (slot - 1) * 115;
+        // DELETE SAVE FILE
+if (
+    getSaveSlotData(slot) &&
+    mouseX >= x + 365 &&
+    mouseX <= x + 450 &&
+    mouseY >= y + 10 &&
+    mouseY <= y + 38
+) {
+    const confirmed = confirm(
+        "Permanently delete Save File " + slot + "?"
+    );
+
+    if (confirmed) {
+        localStorage.removeItem(getSaveSlotKey(slot));
+    }
+
+    return;
+}
+
+        if (
+            mouseX >= x &&
+            mouseX <= x + 460 &&
+            mouseY >= y &&
+            mouseY <= y + 100
+        ) {
+            selectSaveSlot(slot);
+            saveSelectionOpen = false;
+            return;
+        }
+    }
+});
+function drawSaveSelection() {
+    ctx.fillStyle = "#081523";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#66ddff";
+    ctx.font = "bold 30px Arial";
+    ctx.fillText("SELECT SAVE FILE", canvas.width / 2, 45);
+
+    for (let slot = 1; slot <= SAVE_SLOT_COUNT; slot++) {
+        const data = getSaveSlotData(slot);
+
+        const x = canvas.width / 2 - 230;
+        const y = 75 + (slot - 1) * 115;
+
+        ctx.fillStyle = "#102d40";
+        ctx.fillRect(x, y, 460, 100);
+
+        ctx.strokeStyle = "#66ddff";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, y, 460, 100);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 22px Arial";
+        ctx.fillText("Save File " + slot, canvas.width / 2, y + 30);
+
+        ctx.font = "16px Arial";
+
+        if (data) {
+            ctx.fillText(
+                "World " + data.highestWorld +
+                " | Level " + data.highestLevel,
+                canvas.width / 2,
+                y + 57
+            );
+
+            ctx.fillStyle = "#66ddff";
+            ctx.fillText("Continue Adventure", canvas.width / 2, y + 82);
+            // DELETE SAVE BUTTON
+ctx.fillStyle = "#991b1b";
+ctx.fillRect(x + 365, y + 10, 85, 28);
+
+ctx.fillStyle = "#ffffff";
+ctx.font = "bold 12px Arial";
+ctx.textAlign = "center";
+ctx.fillText("DELETE", x + 407, y + 29);
+        } else {
+            ctx.fillStyle = "#66ff99";
+            ctx.fillText("+ New Adventure", canvas.width / 2, y + 65);
+        }
+    }
+}
+function getSaveSlotData(slot) {
+    try {
+        const saved = localStorage.getItem(getSaveSlotKey(slot));
+
+        return saved ? JSON.parse(saved) : null;
+    } catch (error) {
+        return null;
+    }
+}
+function selectSaveSlot(slot) {
+    if (slot < 1 || slot > SAVE_SLOT_COUNT) return;
+
+    activeSaveSlot = slot;
+    gameProgress = loadGameProgress();
+    goldenPurchased =
+    gameProgress.goldenPurchased === true ||
+    (
+        slot === 1 &&
+        gameProgress.goldenPurchased === undefined &&
+        localStorage.getItem("goldenPurchased") === "true"
+    );
+goldenCostume = gameProgress.goldenCostume === true;
+shopCoins = gameProgress.shopCoins || 0;
+gems = gameProgress.gems || 0;
+    resumeSavedWorld();
+
+    saveGameProgress();
+
+    console.log("Loaded Save File " + slot);
+}
 function saveGameProgress() {
+    gameProgress.goldenPurchased = goldenPurchased;
+gameProgress.goldenCostume = goldenCostume;
+gameProgress.shopCoins = shopCoins;
+gameProgress.gems = gems;
     localStorage.setItem(
-        SAVE_KEY,
+        getSaveSlotKey(activeSaveSlot),
         JSON.stringify(gameProgress)
     );
 }
@@ -5605,20 +5770,20 @@ function completeWorld(world) {
 }
 function fullResetGame() {
     const confirmed = confirm(
-        "FULL RESET\n\n" +
-        "This will erase all coins, costumes, " +
-        "unlocked worlds, levels, tablet data, " +
-        "creature discoveries and comments.\n\n" +
+        "DELETE SAVE FILE " + activeSaveSlot + "?\n\n" +
+        "This will permanently erase all progress, " +
+        "coins, gems, costumes, creatures and achievements " +
+        "in this save file.\n\n" +
+        "Your other save files will not be affected.\n\n" +
         "Are you sure?"
     );
 
     if (!confirmed) return;
 
-    localStorage.removeItem("goldenPurchased");
-    localStorage.removeItem(SAVE_KEY);
+    localStorage.removeItem(getSaveSlotKey(activeSaveSlot));
 
     location.reload();
-}   
+}
 // GALAXY MAP SYSTEM
 
 let galaxyMapOpen = false;
@@ -5964,6 +6129,47 @@ ctx.globalAlpha = 1;
     );
 
     ctx.restore();
+}
+function loadLevel1() {
+    currentLevel = 1;
+    worldWidth = 800;
+    cameraX = 0;
+
+    player.x = 60;
+    player.y = 300;
+    player.velocityY = 0;
+    player.jumping = false;
+
+    score = 0;
+    gameWon = false;
+    portalTraveling = false;
+    portalTravelStart = null;
+
+    platforms = [
+        { x: 0, y: 410, width: 800, height: 40 },
+        { x: 170, y: 330, width: 130, height: 20 },
+        { x: 380, y: 250, width: 130, height: 20 },
+        { x: 590, y: 180, width: 130, height: 20 }
+    ];
+
+    coins = [
+        { x: 215, y: 290, collected: false },
+        { x: 425, y: 210, collected: false },
+        { x: 635, y: 140, collected: false },
+        { x: 613, y: 360, collected: false }
+    ];
+
+    spikes = [
+        { x: 110, y: 390, width: 30, height: 20 },
+        { x: 320, y: 390, width: 30, height: 20 },
+        { x: 520, y: 370, width: 60, height: 40 },
+        { x: 660, y: 370, width: 60, height: 40 }
+    ];
+
+    finishFlag.x = 750;
+    finishFlag.y = 340;
+    finishFlag.width = 20;
+    finishFlag.height = 70;
 }
 function resumeSavedWorld() {
     if (gameProgress.highestWorld === 3) {
@@ -6505,6 +6711,7 @@ const buriedTablet = {
 let tabletMenuOpen = false;
 let selectedCreature = null;
 let achievementsOpen = false;
+let selectedAchievement = null;
 let achievementScroll = 0;
 
 canvas.addEventListener("wheel", function(e) {
@@ -7033,6 +7240,25 @@ canvas.addEventListener("click", function(e) {
         canvas.height / rect.height;
         // ACHIEVEMENTS BUTTON
 if (achievementsOpen) {
+    // Click a locked achievement to reveal its hint
+achievementDatabase.forEach((achievement, i) => {
+    const y = 75 + i * 78 - achievementScroll;
+
+    if (
+        mouseX >= 30 &&
+        mouseX <= canvas.width - 30 &&
+        mouseY >= 75 &&
+        mouseY <= 395 &&
+        mouseY >= y &&
+        mouseY <= y + 70 &&
+        !gameProgress[achievement.id]
+    ) {
+        selectedAchievement =
+            selectedAchievement === achievement.id
+                ? null
+                : achievement.id;
+    }
+});
     // Back button
     if (mouseX >= 30 && mouseX <= 210 &&
         mouseY >= 405 && mouseY <= 435) {
@@ -7460,6 +7686,12 @@ ctx.fillText("Edit research notes", 45, 425);
 }
 const achievementDatabase = [
     {
+    id: "collectorsAnxietyAchievement",
+    name: "Collector's Anxiety",
+    icon: "🧬",
+    description: "Deliver every creature to the research facility."
+},
+    {
     id: "breadWinnerAchievement",
     name: "Bread Winner",
     icon: "🍞",
@@ -7638,12 +7870,21 @@ achievementDatabase.forEach((achievement, i) => {
     ctx.font = "14px Arial";
     ctx.fillStyle = unlocked ? "#ffffff" : "#778899";
 
-    ctx.fillText(
-        unlocked
+        const showHint = selectedAchievement === achievement.id;
+
+if (showHint && !unlocked) {
+    ctx.fillStyle = "#facc15";
+}
+
+ctx.fillText(
+    unlocked
+        ? achievement.description
+        : showHint
             ? achievement.description
-            : "Secret achievement",
-        50, y + 52
-    );
+            : "Secret achievement - Click for hint",
+    50,
+    y + 52
+);
 });
 ctx.restore();
     // Back button
@@ -7904,6 +8145,9 @@ canvas.addEventListener("click", function(e) {
     } else if (gems >= activeAstronaut.gemCost) {
         gems -= activeAstronaut.gemCost;
         gemTollPaid = true;
+        if (!developerMode) {
+    saveGameProgress();
+}
 
         astronautDialogueText =
             "Payment accepted. You may proceed, Captain.";
@@ -8449,6 +8693,14 @@ if (lavaCreatures.every(creature =>
     gameProgress.deliveredCreatures.includes(creature.id)
 )) {
     unlockAchievement("lavaZoologistAchievement");
+}
+// COLLECTOR'S ANXIETY ACHIEVEMENT
+if (creatureDatabase
+    .filter(creature => creature.id !== "devDuck")
+    .every(creature =>
+        gameProgress.deliveredCreatures.includes(creature.id)
+    )) {
+    unlockAchievement("collectorsAnxietyAchievement");
 }
     gameProgress.capturedCreatures = [];
     saveGameProgress();
@@ -9246,6 +9498,12 @@ function drawGemHUD() {
 }
 
 function gameLoop() {
+    // SAVE FILE SELECTION SCREEN
+if (saveSelectionOpen) {
+    drawSaveSelection();
+    requestAnimationFrame(gameLoop);
+    return;
+}
     // DEV DUCK CONTAINMENT BREACH
 if (
     devDuckCaptureTime !== null &&
@@ -9306,7 +9564,7 @@ if (devDuckEscaping &&
     !galaxyMapOpen) { 
     const direction = Math.sign(finishFlag.x - devDuckEscapeX);
 
-    devDuckEscapeX += direction * 7;
+    devDuckEscapeX += direction * 3;
 
     devDuckEscapeY = 378 -
         Math.abs(Math.sin(performance.now() / 65)) * 12;
@@ -9880,6 +10138,7 @@ function startMusic() {
 // END THE CUTSCENE AND SWITCH MUSIC
 function endCutscene() {
     cutscenePlaying = false;
+    saveSelectionOpen = true;
 
     // Stop Andromida
     cutsceneMusic.pause();
