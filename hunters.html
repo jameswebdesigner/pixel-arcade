@@ -579,16 +579,16 @@ function saveGame(silent = false) {
 
 function resetGame() {
 
-    if (running) {
-        notify("Finish your day first!");
-        return;
-    }
-
     if (!confirm(
         "Delete ALL progress, including Pixel Coins?"
     )) return;
 
-    localStorage.removeItem(SAVE_KEY);
+    running = false;
+
+    game = newSave();
+
+    saveGame(true);
+
     location.reload();
 }
 
