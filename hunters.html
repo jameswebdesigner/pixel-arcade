@@ -1,0 +1,2445 @@
+
+
+
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Hunters</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #101827;
+    color: white;
+    font-family: Arial, sans-serif;
+    text-align: center;
+}
+
+h1 {
+    color: #a4ef91;
+    letter-spacing: 5px;
+    margin: 18px;
+}
+
+button {
+    background: #29445e;
+    color: white;
+    border: 2px solid #527895;
+    padding: 12px 18px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+    margin: 4px;
+}
+
+button:hover:not(:disabled) {
+    background: #416787;
+    border-color: #a4ef91;
+}
+
+button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+#game {
+    max-width: 1050px;
+    margin: auto;
+    padding: 10px;
+}
+
+#stats {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.stat {
+    background: #1c2b40;
+    border: 1px solid #3e526e;
+    border-radius: 10px;
+    padding: 12px 18px;
+    min-width: 125px;
+}
+
+.stat span {
+    display: block;
+    color: #a4ef91;
+    font-size: 23px;
+    font-weight: bold;
+    margin-top: 5px;
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    border: 4px solid #435a42;
+    border-radius: 12px;
+    background: #83b95c;
+    cursor: crosshair;
+    touch-action: none;
+}
+
+#timerTrack {
+    height: 12px;
+    background: #273449;
+    border-radius: 10px;
+    overflow: hidden;
+    margin: 10px 0;
+}
+
+#timerBar {
+    width: 100%;
+    height: 100%;
+    background: #9ce878;
+    transition: width 0.1s;
+}
+
+.panel {
+    background: #19263a;
+    border: 2px solid #344a65;
+    border-radius: 12px;
+    padding: 20px;
+    margin-top: 15px;
+}
+
+.hidden {
+    display: none !important;
+}
+
+#message {
+    color: #ffe28a;
+    min-height: 25px;
+    margin: 12px;
+}
+
+#startButton {
+    background: #36764a;
+    border-color: #a4ef91;
+    font-size: 20px;
+    padding: 16px 35px;
+}
+
+.tree {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+}
+
+.branch {
+    background: #121d2d;
+    border: 1px solid #3e526e;
+    border-radius: 12px;
+    padding: 10px;
+}
+
+.branch h3 {
+    color: #a4ef91;
+}
+
+.node {
+    background: #24374e;
+    border: 2px solid #526c89;
+    border-radius: 10px;
+    padding: 12px;
+    margin: 5px 0;
+}
+
+.node.owned {
+    background: #214c39;
+    border-color: #75d49b;
+}
+
+.node.locked {
+    opacity: 0.45;
+}
+
+.node p {
+    font-size: 13px;
+    color: #bacbdf;
+    line-height: 1.5;
+}
+
+.connector {
+    width: 3px;
+    height: 18px;
+    background: #526c89;
+    margin: auto;
+}
+
+.gold {
+    color: #ffdc6b;
+}
+
+.purple {
+    color: #d5a3ff;
+}
+
+#rebirthButton {
+    background: #643ba0;
+    border-color: #c49aff;
+}
+
+#saveStatus {
+    font-size: 12px;
+    color: #a3b8ca;
+    margin: 12px;
+}
+
+#achievement {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    background: #273a29;
+    border: 3px solid gold;
+    padding: 18px;
+    border-radius: 12px;
+    z-index: 10;
+    box-shadow: 0 5px 25px #0008;
+}
+
+#skillTree{display:block}.treeScroll{overflow:auto;text-align:left}.treeMap{position:relative;width:900px;margin:auto;background:radial-gradient(ellipse at top,#263b51,#101827 70%);border-radius:12px}.mapNode{position:absolute;transform:translate(-50%,-50%);width:170px;min-height:120px;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px;text-align:center}.mapNode small{font-weight:normal;font-size:11px}.mapNode.earned{border-color:#75d49b;background:#214c39;opacity:1}.mapNode.affordable{border-color:#a4ef91;box-shadow:0 0 16px #a4ef9166}.mapNode.unavailable{opacity:.45}.mapNode b{color:#ffe28a;font-size:12px}
+#permanentTree{display:block}.permanentRoot{border:2px solid gold;border-radius:12px;padding:12px;width:160px;margin:auto}.permanentBranches{display:grid;grid-template-columns:repeat(5,minmax(125px,1fr));gap:10px;border-top:2px solid #a58c45;margin-top:24px;padding-top:20px}.permanentBranches .node{position:relative}.permanentBranches .node:before{content:"";position:absolute;height:25px;width:2px;background:#a58c45;top:-25px;left:50%}#permanentTree{overflow:auto}</style>
+</head>
+
+<body>
+
+<h1>PIXEL HUNTERS</h1>
+<p>Catch. Upgrade. Evolve. Rebirth.</p>
+
+<div id="game">
+
+<div id="stats">
+    <div class="stat">
+        DAY
+        <span id="day">1</span>
+    </div>
+
+    <div class="stat">
+        POINTS
+        <span id="points">0</span>
+    </div>
+
+    <div class="stat">
+        TIME
+        <span id="time">30.0</span>
+    </div>
+
+    <div class="stat">
+        CLICK POWER
+        <span id="power">1</span>
+    </div>
+
+    <div class="stat">
+        PIXEL COINS
+        <span id="pixelCoins" class="gold">0</span>
+    </div>
+</div>
+
+<div id="timerTrack">
+    <div id="timerBar"></div>
+</div>
+
+<canvas id="arena" width="1000" height="540"></canvas>
+
+<div id="message">Welcome to Pixel Hunters!</div>
+
+<button id="startButton" onclick="startDay()">
+    START DAY 1
+</button>
+
+<div id="menuButtons">
+    <button onclick="openPanel('skillPanel')">
+        🌳 Skill Tree
+    </button>
+
+    <button onclick="openPanel('creaturePanel')">
+        👾 Creatures
+    </button>
+
+    <button onclick="openPanel('rebirthPanel')">
+        🌌 Rebirth
+    </button>
+
+    <button onclick="openPanel('statsPanel')">
+        📊 Statistics
+    </button>
+</div>
+
+<div id="skillPanel" class="panel hidden">
+    <h2>🌳 Skill Tree</h2>
+    <p>Spend your points to become a better hunter.</p>
+    <div id="skillTree" class="tree"></div>
+</div>
+
+<div id="creaturePanel" class="panel hidden">
+    <h2>👾 Creature Encyclopedia</h2>
+    <div id="creatureList" class="tree"></div>
+</div>
+
+<div id="rebirthPanel" class="panel hidden">
+    <h2 class="purple">🌌 Rebirth Chamber</h2>
+
+    <p>
+        Earn one Pixel Coin for every 50,000 points
+        earned during your current run.
+    </p>
+
+    <h3 id="rebirthReward"></h3>
+
+    <p id="rebirthProgress"></p>
+
+    <button id="rebirthButton" onclick="rebirth()">
+        REBIRTH
+    </button>
+
+    <p>
+        Rebirth resets your points, day, normal upgrades
+        and creature unlocks.
+        Pixel Coins and permanent upgrades survive!
+    </p>
+
+    <h2 class="gold">Permanent Upgrades</h2>
+
+    <div id="permanentTree" class="tree"></div>
+</div>
+
+<div id="statsPanel" class="panel hidden">
+    <h2>📊 Hunter Statistics</h2>
+    <div id="statistics"></div>
+</div>
+
+<div id="saveStatus">Autosave enabled</div>
+
+<button onclick="saveGame()">💾 Save Game</button>
+<button onclick="resetGame()">Reset Game</button>
+<button onclick="location.href='secret-access.html'">
+    Return to Secret Portal
+</button>
+
+</div>
+
+<div id="achievement" class="hidden"></div>
+
+<script>
+
+// ========================================
+// PIXEL HUNTERS
+// ========================================
+
+const canvas = document.getElementById("arena");
+const ctx = canvas.getContext("2d");
+
+const W = canvas.width;
+const H = canvas.height;
+
+const SAVE_KEY = "pixelHuntersSave_v1";
+
+const $ = id => document.getElementById(id);
+
+const format = number =>
+    Math.floor(number).toLocaleString();
+
+const random = (min, max) =>
+    min + Math.random() * (max - min);
+
+// ========================================
+// CREATURE DATABASE
+// ========================================
+
+const creatures = [
+    {
+        id: "snips",
+        name: "Snips",
+        icon: "🦀",
+        color: "#bd7948",
+        hp: 1,
+        points: 5,
+        speed: 65,
+        radius: 24,
+        weight: 60,
+        cost: 0,
+        ability: "Burrows underground and reappears somewhere else."
+    },
+    {
+        id: "zorp",
+        name: "Zorp",
+        icon: "👾",
+        color: "#a66bff",
+        hp: 2,
+        points: 15,
+        speed: 150,
+        radius: 24,
+        weight: 35,
+        cost: 100,
+        ability: "Runs extremely quickly."
+    },
+    {
+        id: "corp",
+        name: "Corp",
+        icon: "🟣",
+        color: "#ff7043",
+        hp: 3,
+        points: 40,
+        speed: 110,
+        radius: 28,
+        weight: 25,
+        cost: 400,
+        ability: "Suddenly changes direction."
+    },
+    {
+        id: "wolf",
+        name: "Ice Wolf",
+        icon: "🐺",
+        color: "#8edcff",
+        hp: 5,
+        points: 100,
+        speed: 90,
+        radius: 30,
+        weight: 18,
+        cost: 1500,
+        ability: "Dashes across the arena."
+    },
+    {
+        id: "borp",
+        name: "Borp",
+        icon: "👹",
+        color: "#39FF14",
+        hp: 10,
+        points: 350,
+        speed: 45,
+        radius: 40,
+        weight: 12,
+        cost: 5000,
+        ability: "Stomps and pushes nearby creatures away."
+    },
+    {
+        id: "duck",
+        name: "Dev Duck",
+        icon: "🐥",
+        color: "#ffe16b",
+        hp: 15,
+        points: 1000,
+        speed: 120,
+        radius: 30,
+        weight: 7,
+        cost: 15000,
+        ability: "Throws bread decoys to distract you."
+    },
+    {
+        id: "golden",
+        name: "Golden Snips",
+        icon: "✨",
+        color: "#ffd43b",
+        hp: 3,
+        points: 2500,
+        speed: 180,
+        radius: 26,
+        weight: 1,
+        cost: 30000,
+        ability: "Extremely rare and can burrow underground."
+    },
+    {id:"iceGiant",name:"Ice Giant",icon:"🧊",color:"#65bddd",hp:25,points:5000,speed:35,radius:55,weight:1,cost:45000,ability:"Freezes nearby creatures for 2 seconds."}
+];
+
+// ========================================
+// SAVE SYSTEM
+// ========================================
+
+function newSave() {
+    return {
+        points: 0,
+        runEarned: 0,
+        lifetimeEarned: 0,
+        pixelCoins: 0,
+        day: 1,
+        rebirths: 0,
+        totalCaught: 0,
+        totalClicks: 0,
+        bestDay: 0,
+
+        unlocked: ["snips"],
+
+        upgrades: {
+            power: 0,
+            time: 0,
+            multiplier: 0,
+            spawn: 0,
+            luck: 0,
+            critical: 0
+        },
+
+        permanent: {
+            power: 0,
+            time: 0,
+            multiplier: 0,
+            luck: 0,
+            spawn: 0
+        },
+
+        caught: {},
+        achievements: [],
+        activeRound: null
+    };
+}
+
+function loadGame() {
+
+    const base = newSave();
+
+    try {
+        const raw = localStorage.getItem(SAVE_KEY);
+
+        if (!raw) return base;
+
+        const saved = JSON.parse(raw);
+
+        return {
+            ...base,
+            ...saved,
+
+            upgrades: {
+                ...base.upgrades,
+                ...saved.upgrades
+            },
+
+            permanent: {
+                ...base.permanent,
+                ...saved.permanent
+            }
+        };
+
+    } catch (error) {
+        console.warn("Save could not be loaded", error);
+        return base;
+    }
+}
+
+let game = loadGame();
+
+let running = false;
+let remaining = 30;
+let roundDuration = 30;
+let dayEarned = 0;
+let dayCaught = 0;
+
+let targets = [];
+let particles = [];
+let floatingText = [];
+let decoys = [];
+let effects = [];
+
+let spawnTimer = 0;
+let lastTime = performance.now();
+
+function saveGame(silent = false) {
+
+    game.activeRound = running
+        ? {
+            remaining,
+            roundDuration,
+            dayEarned,
+            dayCaught,
+            targets,
+            decoys
+        }
+        : null;
+
+    try {
+
+        localStorage.setItem(
+            SAVE_KEY,
+            JSON.stringify(game)
+        );
+
+        $("saveStatus").textContent =
+            "✓ Saved at " +
+            new Date().toLocaleTimeString();
+
+        if (!silent) {
+            notify("Game saved!");
+        }
+
+    } catch (error) {
+
+        $("saveStatus").textContent =
+            "⚠ Save failed! Browser storage unavailable.";
+    }
+}
+
+function resetGame() {
+
+    if (running) {
+        notify("Finish your day first!");
+        return;
+    }
+
+    if (!confirm(
+        "Delete ALL progress, including Pixel Coins?"
+    )) return;
+
+    localStorage.removeItem(SAVE_KEY);
+    location.reload();
+}
+
+// ========================================
+// UPGRADE CALCULATIONS
+// ========================================
+
+function clickPower() {
+    return 1 +
+        game.upgrades.power +
+        game.permanent.power * 2;
+}
+
+function dayLength() {
+    return 30 +
+        game.upgrades.time * 5 +
+        game.permanent.time * 10;
+}
+
+function pointMultiplier() {
+    return (
+        1 + game.upgrades.multiplier * 0.25
+    ) * (
+        1 + game.permanent.multiplier * 0.5
+    );
+}
+
+function maxTargets() {
+    return 3 +
+        game.upgrades.spawn +
+        game.permanent.spawn * 2;
+}
+
+function criticalChance() {
+    return Math.min(
+        0.75,
+        game.upgrades.critical * 0.05
+    );
+}
+
+function luckMultiplier() {
+    return 1 +
+        game.upgrades.luck * 0.3 +
+        game.permanent.luck * 0.5;
+}
+
+// ========================================
+// NORMAL UPGRADES
+// ========================================
+
+const upgradeData = [
+    {
+        id: "power",
+        name: "Click Power",
+        icon: "👆",
+        cost: 50,
+        scale: 1.8,
+        max: 30,
+        description: "+1 damage per click."
+    },
+    {
+        id: "time",
+        name: "Day Length",
+        icon: "⏱️",
+        cost: 75,
+        scale: 1.65,
+        max: 24,
+        description: "+5 seconds per day."
+    },
+    {
+        id: "multiplier",
+        name: "Point Multiplier",
+        icon: "⭐",
+        cost: 150,
+        scale: 1.85,
+        max: 30,
+        description: "+25% base point multiplier."
+    },
+    {
+        id: "spawn",
+        name: "More Creatures",
+        icon: "👾",
+        cost: 100,
+        scale: 1.9,
+        max: 12,
+        description: "+1 creature in the arena."
+    },
+    {
+        id: "luck",
+        name: "Rare Chance",
+        icon: "🍀",
+        cost: 200,
+        scale: 1.75,
+        max: 20,
+        description: "Increases rare creature spawn chances."
+    },
+    {
+        id: "critical",
+        name: "Critical Click",
+        icon: "⚡",
+        cost: 250,
+        scale: 1.8,
+        max: 15,
+        description: "+5% chance to deal triple damage."
+    }
+];
+
+function upgradeCost(id) {
+
+    const data = upgradeData.find(u => u.id === id);
+
+    return Math.floor(
+        data.cost *
+        Math.pow(data.scale, game.upgrades[id])
+    );
+}
+
+function buyUpgrade(id) {
+
+    if (running) return;
+
+    const data = upgradeData.find(u => u.id === id);
+
+    if (game.upgrades[id] >= data.max) return;
+
+    const cost = upgradeCost(id);
+
+    if (game.points < cost) return;
+
+    game.points -= cost;
+    game.upgrades[id]++;
+
+    notify(data.name + " upgraded!");
+
+    unlockAchievement("firstUpgrade", "Getting Stronger");
+
+    refreshMenus();
+    updateHUD();
+    saveGame(true);
+}
+
+// ========================================
+// CREATURE UNLOCKS
+// ========================================
+
+function unlockCreature(id) {
+
+    if (running || game.unlocked.includes(id)) return;
+
+    const index = creatures.findIndex(c => c.id === id);
+    const creature = creatures[index];
+
+    if (index < 1) return;
+
+    const previous = creatures[index - 1];
+
+    if (!game.unlocked.includes(previous.id)) return;
+    if (game.points < creature.cost) return;
+
+    game.points -= creature.cost;
+    game.unlocked.push(id);
+
+    notify("Unlocked " + creature.name + "!");
+
+    if (id === "duck") {
+        unlockAchievement("duck", "Bread Hunter");
+    }
+
+    if (creatures.every(c => game.unlocked.includes(c.id))) {
+        unlockAchievement("allCreatures", "Creature Master");
+    }
+
+    refreshMenus();
+    updateHUD();
+    saveGame(true);
+}
+
+// ========================================
+// PERMANENT UPGRADES
+// ========================================
+
+const permanentData = [
+    {
+        id: "power",
+        name: "Eternal Power",
+        icon: "⚡",
+        cost: 1,
+        max: 20,
+        description: "+2 permanent click power."
+    },
+    {
+        id: "time",
+        name: "Time Traveler",
+        icon: "⏳",
+        cost: 1,
+        max: 12,
+        description: "+10 permanent seconds."
+    },
+    {
+        id: "multiplier",
+        name: "Cosmic Wealth",
+        icon: "🌌",
+        cost: 2,
+        max: 20,
+        description: "+50% permanent multiplier."
+    },
+    {
+        id: "luck",
+        name: "Eternal Luck",
+        icon: "🍀",
+        cost: 2,
+        max: 15,
+        description: "Increases rare creature chances."
+    },
+    {
+        id: "spawn",
+        name: "Creature Magnet",
+        icon: "🧲",
+        cost: 3,
+        max: 8,
+        description: "+2 permanent creature slots."
+    }
+];
+
+function permanentCost(id) {
+
+    const data = permanentData.find(u => u.id === id);
+
+    return data.cost * (game.permanent[id] + 1);
+}
+
+function buyPermanent(id) {
+
+    if (running) return;
+
+    const data = permanentData.find(u => u.id === id);
+    const cost = permanentCost(id);
+
+    if (game.permanent[id] >= data.max) return;
+    if (game.pixelCoins < cost) return;
+
+    game.pixelCoins -= cost;
+    game.permanent[id]++;
+
+    notify("Permanent upgrade purchased!");
+
+    refreshMenus();
+    updateHUD();
+    saveGame(true);
+}
+
+// ========================================
+// REBIRTH
+// ========================================
+
+function rebirthReward() {
+    return Math.floor(game.runEarned / 50000);
+}
+
+function rebirth() {
+
+    if (running) return;
+
+    const reward = rebirthReward();
+
+    if (reward < 1) {
+        notify("Earn at least 50,000 points first!");
+        return;
+    }
+
+    if (!confirm(
+        "Rebirth for " + reward + " Pixel Coins?\n\n" +
+        "Your points and normal upgrades will reset."
+    )) return;
+
+    game.pixelCoins += reward;
+    game.rebirths++;
+
+    game.points = 0;
+    game.runEarned = 0;
+    game.day = 1;
+    game.unlocked = ["snips"];
+
+    game.upgrades = {
+        ...newSave().upgrades
+    };
+
+    targets = [];
+    decoys = [];
+    particles = [];
+    floatingText = [];
+    effects = [];
+
+    dayEarned = 0;
+    dayCaught = 0;
+
+    remaining = dayLength();
+
+    unlockAchievement("rebirth", "A New Beginning");
+
+    notify("REBIRTH COMPLETE! +" + reward + " Pixel Coins");
+
+    updateHUD();
+    refreshMenus();
+    saveGame(true);
+}
+
+// ========================================
+// ACHIEVEMENTS
+// ========================================
+
+const achievementNames = {
+    firstCatch: "First Catch",
+    firstUpgrade: "Getting Stronger",
+    hundred: "Creature Collector",
+    thousand: "Legendary Hunter",
+    duck: "Bread Hunter",
+    duckCatch: "No More Bread!",
+    golden: "Golden Discovery",
+    allCreatures: "Creature Master",
+    rebirth: "A New Beginning",
+    rich: "Point Millionaire"
+};
+
+let achievementTimeout;
+
+function unlockAchievement(id, name) {
+
+    if (game.achievements.includes(id)) return;
+
+    game.achievements.push(id);
+
+    $("achievement").innerHTML =
+        "🏆 ACHIEVEMENT UNLOCKED<br><br>" + name;
+
+    $("achievement").classList.remove("hidden");
+
+    clearTimeout(achievementTimeout);
+
+    achievementTimeout = setTimeout(() => {
+        $("achievement").classList.add("hidden");
+    }, 3500);
+}
+
+// ========================================
+// SPAWNING
+// ========================================
+
+function chooseCreature() {
+
+    const available = creatures.filter(c =>
+        game.unlocked.includes(c.id)
+    );
+
+    const weights = available.map(c =>
+        c.weight * (
+            c.id === "snips" ? 1 : luckMultiplier()
+        )
+    );
+
+    let roll = Math.random() *
+        weights.reduce((a, b) => a + b, 0);
+
+    for (let i = 0; i < available.length; i++) {
+
+        roll -= weights[i];
+
+        if (roll <= 0) {
+            return available[i];
+        }
+    }
+
+    return available[0];
+}
+
+function spawnCreature() {
+
+    const type = chooseCreature();
+
+    const angle = random(0, Math.PI * 2);
+
+    targets.push({
+        id: type.id,
+        x: random(60, W - 60),
+        y: random(60, H - 60),
+        hp: type.hp,
+        vx: Math.cos(angle),
+        vy: Math.sin(angle),
+        abilityTimer: random(2, 5),
+        hiddenTime: 0,
+        dashTime: 0,
+        hitFlash: 0,
+        wobble: random(0, Math.PI * 2)
+    });
+}
+
+function getType(target) {
+    return creatures.find(c => c.id === target.id);
+}
+
+// ========================================
+// DAY SYSTEM
+// ========================================
+
+function startDay() {
+
+    if (running) return;
+
+    running = true;
+
+    roundDuration = dayLength();
+    remaining = roundDuration;
+
+    dayEarned = 0;
+    dayCaught = 0;
+
+    targets = [];
+    decoys = [];
+    effects = [];
+    floatingText = [];
+    particles = [];
+
+    spawnTimer = 0;
+
+    document.querySelectorAll(".panel").forEach(panel =>
+        panel.classList.add("hidden")
+    );
+
+    for (let i = 0; i < maxTargets(); i++) {
+        spawnCreature();
+    }
+
+    lastTime = performance.now();
+
+    notify("HUNTING TIME!");
+
+    updateHUD();
+    saveGame(true);
+}
+
+function endDay() {
+
+    if (!running) return;
+
+    running = false;
+    remaining = 0;
+
+    game.bestDay = Math.max(
+        game.bestDay,
+        dayEarned
+    );
+
+    game.day++;
+
+    targets = [];
+    decoys = [];
+    effects = [];
+
+    notify(
+        "Day complete! +" + format(dayEarned) +
+        " points • " + dayCaught + " creatures caught!"
+    );
+
+    updateHUD();
+    refreshMenus();
+
+    openPanel("skillPanel");
+
+    saveGame(true);
+}
+
+// ========================================
+// CREATURE ABILITIES
+// ========================================
+
+function activateAbility(target, type) {
+
+    target.abilityTimer = random(2, 5);
+
+    if (
+        target.id === "snips" ||
+        target.id === "golden"
+    ) {
+
+        target.hiddenTime = random(0.7, 1.4);
+
+        burst(target.x, target.y, "#987044", 12);
+
+    } else if (target.id === "zorp") {
+
+        target.dashTime = 0.6;
+
+    } else if (target.id === "corp") {
+
+        const angle = random(0, Math.PI * 2);
+
+        target.vx = Math.cos(angle);
+        target.vy = Math.sin(angle);
+
+    } else if (target.id === "wolf") {
+
+        target.dashTime = 0.8;
+
+        burst(target.x, target.y, "#b4edff", 10);
+
+    } else if (target.id === "borp") {
+
+        effects.push({
+            x: target.x,
+            y: target.y,
+            life: 0.6,
+            radius: 0
+        });
+
+        for (const other of targets) {
+
+            if (other === target) continue;
+
+            const dx = other.x - target.x;
+            const dy = other.y - target.y;
+            const distance = Math.hypot(dx, dy);
+
+            if (distance < 180 && distance > 0) {
+
+                other.vx = dx / distance;
+                other.vy = dy / distance;
+                other.dashTime = 0.5;
+            }
+        }
+
+    } else if (target.id === "iceGiant") {
+        for (const other of targets) {
+            if (other !== target && Math.hypot(other.x-target.x,other.y-target.y)<200) other.frozen=2;
+        }
+        burst(target.x,target.y,"#b4edff",35);
+    } else if (target.id === "duck") {
+
+        for (let i = 0; i < 3; i++) {
+
+            decoys.push({
+                x: Math.max(25, Math.min(
+                    W - 25,
+                    target.x + random(-100, 100)
+                )),
+                y: Math.max(25, Math.min(
+                    H - 25,
+                    target.y + random(-100, 100)
+                )),
+                life: 4
+            });
+        }
+    }
+}
+
+// ========================================
+// MOVEMENT
+// ========================================
+
+function updateTarget(target, dt) {
+
+    const type = getType(target);
+
+    target.hitFlash = Math.max(
+        0,
+        target.hitFlash - dt
+    );
+
+    if (target.frozen > 0) { target.frozen -= dt; return; }
+    target.wobble += dt * 8;
+
+    if (target.hiddenTime > 0) {
+
+        target.hiddenTime -= dt;
+
+        if (target.hiddenTime <= 0) {
+
+            target.hiddenTime = 0;
+
+            target.x = random(60, W - 60);
+            target.y = random(60, H - 60);
+
+            burst(target.x, target.y, "#987044", 10);
+        }
+
+        return;
+    }
+
+    target.abilityTimer -= dt;
+
+    if (target.abilityTimer <= 0) {
+        activateAbility(target, type);
+    }
+
+    if (target.hiddenTime > 0) return;
+
+    target.dashTime = Math.max(
+        0,
+        target.dashTime - dt
+    );
+
+    const speed = type.speed *
+        (target.dashTime > 0 ? 3.5 : 1);
+
+    target.x += target.vx * speed * dt;
+    target.y += target.vy * speed * dt;
+
+    const r = type.radius + 5;
+
+    if (target.x < r) {
+        target.x = r;
+        target.vx = Math.abs(target.vx);
+    }
+
+    if (target.x > W - r) {
+        target.x = W - r;
+        target.vx = -Math.abs(target.vx);
+    }
+
+    if (target.y < r) {
+        target.y = r;
+        target.vy = Math.abs(target.vy);
+    }
+
+    if (target.y > H - r) {
+        target.y = H - r;
+        target.vy = -Math.abs(target.vy);
+    }
+}
+
+// ========================================
+// CLICKING AND CAPTURING
+// ========================================
+
+canvas.addEventListener("pointerdown", event => {
+
+    event.preventDefault();
+
+    if (!running || remaining <= 0) return;
+
+    const rect = canvas.getBoundingClientRect();
+
+    const x = (
+        event.clientX - rect.left - canvas.clientLeft
+    ) * W / canvas.clientWidth;
+
+    const y = (
+        event.clientY - rect.top - canvas.clientTop
+    ) * H / canvas.clientHeight;
+
+    game.totalClicks++;
+
+    // Bread decoys
+
+    for (let i = decoys.length - 1; i >= 0; i--) {
+
+        const bread = decoys[i];
+
+        if (Math.hypot(
+            x - bread.x,
+            y - bread.y
+        ) < 22) {
+
+            addText(
+                bread.x,
+                bread.y,
+                "JUST BREAD!",
+                "#ffe28a"
+            );
+
+            decoys.splice(i, 1);
+
+            saveGame(true);
+
+            return;
+        }
+    }
+
+    // Creature hit detection
+
+    for (let i = targets.length - 1; i >= 0; i--) {
+
+        const target = targets[i];
+        const type = getType(target);
+
+        if (target.hiddenTime > 0) continue;
+
+        const distance = Math.hypot(
+            x - target.x,
+            y - target.y
+        );
+
+        if (distance > type.radius + 5) continue;
+
+        let damage = clickPower();
+
+        const critical =
+            Math.random() < criticalChance();
+
+        if (critical) damage *= 3;
+
+        target.hp -= damage;
+        target.hitFlash = 0.12;
+
+        burst(
+            target.x,
+            target.y,
+            critical ? "#ffdf55" : "#ffffff",
+            6
+        );
+
+        if (target.hp <= 0) {
+
+            captureCreature(target, type);
+
+            targets.splice(i, 1);
+
+        } else {
+
+            addText(
+                target.x,
+                target.y - 25,
+                critical ? "CRIT -" + damage : "-" + damage,
+                critical ? "#ffdf55" : "#ffffff"
+            );
+        }
+
+        saveGame(true);
+
+        return;
+    }
+});
+
+function captureCreature(target, type) {
+
+    const reward = Math.floor(
+        type.points * pointMultiplier()
+    );
+
+    game.points += reward;
+    game.runEarned += reward;
+    game.lifetimeEarned += reward;
+
+    game.totalCaught++;
+
+    game.caught[type.id] =
+        (game.caught[type.id] || 0) + 1;
+
+    dayEarned += reward;
+    dayCaught++;
+
+    addText(
+        target.x,
+        target.y - 15,
+        "+" + format(reward),
+        "#fff28a"
+    );
+
+    burst(
+        target.x,
+        target.y,
+        type.color,
+        20
+    );
+
+    unlockAchievement("firstCatch", "First Catch");
+
+    if (game.totalCaught >= 100) {
+        unlockAchievement("hundred", "Creature Collector");
+    }
+
+    if (game.totalCaught >= 1000) {
+        unlockAchievement("thousand", "Legendary Hunter");
+    }
+
+    if (type.id === "duck") {
+        unlockAchievement("duckCatch", "No More Bread!");
+    }
+
+    if (type.id === "golden") {
+        unlockAchievement("golden", "Golden Discovery");
+    }
+
+    if (game.lifetimeEarned >= 1000000) {
+        unlockAchievement("rich", "Point Millionaire");
+    }
+
+    updateHUD();
+}
+
+// ========================================
+// PARTICLES AND FLOATING TEXT
+// ========================================
+
+function burst(x, y, color, count) {
+
+    for (let i = 0; i < count; i++) {
+
+        particles.push({
+            x,
+            y,
+            vx: random(-130, 130),
+            vy: random(-130, 130),
+            life: random(0.3, 0.7),
+            color
+        });
+    }
+}
+
+function addText(x, y, text, color) {
+
+    floatingText.push({
+        x,
+        y,
+        text,
+        color,
+        life: 0.9
+    });
+}
+
+function updateEffects(dt) {
+
+    for (const p of particles) {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 100 * dt;
+        p.life -= dt;
+    }
+
+    particles = particles.filter(p => p.life > 0);
+
+    for (const text of floatingText) {
+        text.y -= 55 * dt;
+        text.life -= dt;
+    }
+
+    floatingText = floatingText.filter(t => t.life > 0);
+
+    for (const bread of decoys) {
+        bread.life -= dt;
+    }
+
+    decoys = decoys.filter(b => b.life > 0);
+
+    for (const effect of effects) {
+        effect.life -= dt;
+        effect.radius += 300 * dt;
+    }
+
+    effects = effects.filter(e => e.life > 0);
+}
+
+// ========================================
+// DRAW BACKGROUND
+// ========================================
+
+function drawBackground() {
+
+    ctx.fillStyle = "#83b95c";
+    ctx.fillRect(0, 0, W, H);
+
+    // Grass patches
+
+    for (let i = 0; i < 240; i++) {
+
+        const x = (i * 137 + 23) % W;
+        const y = (i * 83 + 19) % H;
+
+        ctx.fillStyle = i % 2
+            ? "#72a54f"
+            : "#92c66c";
+
+        ctx.fillRect(x, y, 3, 7);
+        ctx.fillRect(x + 5, y + 3, 2, 5);
+    }
+
+    // Flowers
+
+    for (let i = 0; i < 35; i++) {
+
+        const x = (i * 179 + 50) % W;
+        const y = (i * 109 + 70) % H;
+
+        ctx.fillStyle = i % 2
+            ? "#fff0a5"
+            : "#e9a7d4";
+
+        ctx.fillRect(x, y, 5, 5);
+    }
+
+    // Small stones
+
+    for (let i = 0; i < 18; i++) {
+
+        const x = (i * 193 + 90) % W;
+        const y = (i * 117 + 30) % H;
+
+        ctx.fillStyle = "#7d8e75";
+
+        ctx.beginPath();
+        ctx.ellipse(x, y, 9, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
+// ========================================
+// DRAW SNIPS
+// ========================================
+
+function drawSnips(target, type) {
+
+    const r = type.radius;
+
+    // Legs
+
+    ctx.strokeStyle = type.color;
+    ctx.lineWidth = 6;
+    ctx.lineCap = "round";
+
+    for (let i = 0; i < 3; i++) {
+
+        const movement =
+            Math.sin(target.wobble + i) * 5;
+
+        ctx.beginPath();
+        ctx.moveTo(-r + 5, -8 + i * 8);
+        ctx.lineTo(-r - 7, -5 + i * 8 + movement);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(r - 5, -8 + i * 8);
+        ctx.lineTo(r + 7, -5 + i * 8 - movement);
+        ctx.stroke();
+    }
+
+    // Body
+
+    ctx.fillStyle = target.hitFlash > 0
+        ? "#ffffff"
+        : type.color;
+
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r, r * 0.7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Shell
+
+    ctx.fillStyle = target.id === "golden"
+        ? "#fff19a"
+        : "#d99a65";
+
+    ctx.beginPath();
+    ctx.ellipse(0, -5, r * 0.75, r * 0.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Eyes
+
+    for (const x of [-9, 9]) {
+
+        ctx.fillStyle = "#ffffff";
+
+        ctx.beginPath();
+        ctx.arc(x, -7, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#222222";
+
+        ctx.beginPath();
+        ctx.arc(
+            x + (mouseX-target.x)/(Math.hypot(mouseX-target.x,mouseY-target.y)||1)*2,
+            -7 + (mouseY-target.y)/(Math.hypot(mouseX-target.x,mouseY-target.y)||1)*2,
+            3.5,
+            0,
+            Math.PI * 2
+        );
+        ctx.fill();
+    }
+
+    // Claws
+
+    ctx.fillStyle = type.color;
+
+    ctx.beginPath();
+    ctx.arc(-r - 3, -14, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(r + 3, -14, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (target.id === "golden") {
+
+        ctx.strokeStyle = "#fff5a0";
+        ctx.lineWidth = 3;
+
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 9, 0, Math.PI * 2);
+        ctx.stroke();
+    }
+}
+
+// ========================================
+// DRAW CREATURES
+// ========================================
+
+let mouseX=W/2, mouseY=H/2;
+canvas.addEventListener("pointermove", e=>{const r=canvas.getBoundingClientRect();mouseX=(e.clientX-r.left-canvas.clientLeft)*W/canvas.clientWidth;mouseY=(e.clientY-r.top-canvas.clientTop)*H/canvas.clientHeight;});
+function drawOriginal(target,type){
+ const dx=mouseX-target.x,dy=mouseY-target.y,d=Math.hypot(dx,dy)||1;
+ ctx.save();
+ if(target.id==="iceGiant"){
+ ctx.scale(.40,.40);ctx.translate(-90,-95);
+ const ice = ctx.createLinearGradient(0, 0, 180, 220);
+    ice.addColorStop(0, "#d5faff");
+    ice.addColorStop(0.5, "#65bddd");
+    ice.addColorStop(1, "#245a85");
+
+    ctx.fillStyle = ice;
+    ctx.strokeStyle = "#163c60";
+    ctx.lineWidth = 4;
+
+    // Giant legs
+    ctx.fillRect(35, 145, 45, 75);
+    ctx.strokeRect(35, 145, 45, 75);
+
+    ctx.fillRect(100, 145, 45, 75);
+    ctx.strokeRect(100, 145, 45, 75);
+
+    // Massive armored body
+    ctx.fillRect(25, 65, 130, 100);
+    ctx.strokeRect(25, 65, 130, 100);
+
+    // Shoulders
+    ctx.fillRect(0, 60, 45, 55);
+    ctx.fillRect(135, 60, 45, 55);
+
+    // Giant fists
+    ctx.fillRect(-10, 110, 50, 60);
+    ctx.strokeRect(-10, 110, 50, 60);
+
+    ctx.fillRect(140, 110, 50, 60);
+    ctx.strokeRect(140, 110, 50, 60);
+
+    // Head
+    ctx.fillRect(45, 5, 90, 70);
+    ctx.strokeRect(45, 5, 90, 70);
+
+    // Ice crown
+    ctx.beginPath();
+    ctx.moveTo(45, 10);
+    ctx.lineTo(55, -20);
+    ctx.lineTo(75, 5);
+    ctx.lineTo(90, -30);
+    ctx.lineTo(105, 5);
+    ctx.lineTo(125, -20);
+    ctx.lineTo(135, 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing eyes
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = target.hp > type.hp / 2
+        ? "cyan" : "red";
+
+    ctx.fillStyle = target.hp > type.hp / 2
+        ? "#00ffff" : "#ff3333";
+
+    ctx.fillRect(57, 30, 23, 12);
+    ctx.fillRect(100, 30, 23, 12);
+
+    ctx.shadowBlur = 0;
+
+    // Angry eyebrows
+    ctx.strokeStyle = "#163c60";
+    ctx.lineWidth = 6;
+
+    ctx.beginPath();
+    ctx.moveTo(53, 20);
+    ctx.lineTo(82, 30);
+    ctx.moveTo(127, 20);
+    ctx.lineTo(98, 30);
+    ctx.stroke();
+
+    // Mouth
+    ctx.fillStyle = "#163c60";
+    ctx.fillRect(70, 53, 40, 9);
+
+    // Glowing chest crystal
+    ctx.fillStyle = target.hp > type.hp / 2
+        ? "#00ffff" : "#ff3333";
+
+    ctx.beginPath();
+    ctx.moveTo(90, 85);
+    ctx.lineTo(115, 115);
+    ctx.lineTo(90, 145);
+    ctx.lineTo(65, 115);
+    ctx.closePath();
+    ctx.fill();
+
+    
+ } else if(target.id==="wolf"){
+ ctx.scale(.75,.75);
+         ctx.scale(target.vx < 0 ? -1 : 1, 1);
+
+        // Animated running legs
+        const dashing = target.dashTime > 0;
+
+const run = dashing
+    ? Math.sin(performance.now() / 65) * 9
+    : Math.sin(target.wobble) * 4;
+
+        ctx.strokeStyle = "#7898ad";
+        ctx.lineWidth = 7;
+        ctx.lineCap = "round";
+
+        for (let i = 0; i < 4; i++) {
+            const x = -20 + i * 12;
+            ctx.beginPath();
+            ctx.moveTo(x, 5);
+            ctx.lineTo(x + run * (i % 2 ? 1 : -1), 17);
+            ctx.stroke();
+        }
+
+        // Bushy tail
+        ctx.fillStyle = "#a4c7db";
+        ctx.beginPath();
+        ctx.moveTo(-23, -5);
+        ctx.lineTo(-43, -23);
+        ctx.lineTo(-36, 2);
+        ctx.lineTo(-23, 8);
+        ctx.fill();
+
+        // Wolf body
+        ctx.fillStyle = "#b9d8e8";
+        ctx.beginPath();
+        ctx.ellipse(-5, 0, 26, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Head and snout
+        ctx.fillStyle = "#d9f3ff";
+        ctx.beginPath();
+        ctx.moveTo(8, -9);
+        ctx.lineTo(15, -20);
+        ctx.lineTo(27, -16);
+        ctx.lineTo(39, -3);
+        ctx.lineTo(36, 5);
+        ctx.lineTo(17, 8);
+        ctx.closePath();
+        ctx.fill();
+
+        // Pointed ears
+        ctx.beginPath();
+        ctx.moveTo(10, -14);
+        ctx.lineTo(10, -29);
+        ctx.lineTo(22, -17);
+        ctx.lineTo(25, -28);
+        ctx.lineTo(29, -13);
+        ctx.closePath();
+        ctx.fill();
+
+        // Black nose
+        ctx.fillStyle = "#07121c";
+        ctx.fillRect(34, -5, 6, 5);
+
+        // Sharp teeth
+        ctx.fillStyle = "white";
+        ctx.beginPath();
+        ctx.moveTo(25, 3);
+        ctx.lineTo(29, 11);
+        ctx.lineTo(32, 3);
+        ctx.fill();
+
+        // Glowing red eye
+        ctx.shadowColor = "red";
+        ctx.shadowBlur = 10;
+        ctx.fillStyle = "#ff2222";
+        ctx.fillRect(23, -13, 6, 4);
+
+        
+ } else if(target.id==="zorp" || target.id==="corp" || target.id==="borp"){
+ const big=target.id==="borp", r=type.radius;
+ ctx.rotate(Math.sin(target.wobble*.45)*.10);const q=Math.sin(target.wobble)*.13;ctx.scale(1-q*.5,1+q);
+ ctx.fillStyle=target.hitFlash>0?"white":type.color;ctx.fillRect(-r*.75,-r*.65,r*1.5,r*1.3);
+ if(big){ctx.fillStyle="black";for(const sign of [-1,1])ctx.fillRect(sign*r*.35-5+sign*Math.sin(target.wobble)*5,r*.65,10,10);ctx.strokeStyle="#3b7406";ctx.lineWidth=3;for(const sign of [-1,1]){ctx.beginPath();ctx.moveTo(sign*r*.35,-r*.6);ctx.lineTo(sign*r*.5,-r);ctx.stroke();ctx.fillStyle="#11da4d";ctx.beginPath();ctx.arc(sign*r*.5,-r,5,0,Math.PI*2);ctx.fill();}}
+ for(const sign of [-1,1]){const x=sign*r*.32,y=-r*.25,e=r*.22;ctx.fillStyle="white";if(big){ctx.beginPath();ctx.arc(x,y,e,0,Math.PI*2);ctx.fill();}else ctx.fillRect(x-e,y-e,e*2,e*2);ctx.fillStyle="#091a37";ctx.fillRect(x-e*.4+dx/d*e*.45,y-e*.4+dy/d*e*.45,e*.8,e*.8);}
+ }else{ctx.font=type.radius*1.65+"px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(type.icon,0,Math.sin(target.wobble)*3);}
+ ctx.restore();
+}
+
+function drawCreature(target) {
+
+    const type = getType(target);
+
+    if (target.hiddenTime > 0) {
+
+        // Underground hole
+
+        ctx.fillStyle = "#91653e";
+
+        ctx.beginPath();
+        ctx.ellipse(
+            target.x, target.y,
+            28, 15, 0, 0, Math.PI * 2
+        );
+        ctx.fill();
+
+        ctx.fillStyle = "#493526";
+
+        ctx.beginPath();
+        ctx.ellipse(
+            target.x, target.y,
+            20, 10, 0, 0, Math.PI * 2
+        );
+        ctx.fill();
+
+        return;
+    }
+
+    ctx.save();
+
+    ctx.translate(target.x, target.y);
+
+    // Shadow
+
+    ctx.fillStyle = "rgba(0,0,0,0.2)";
+
+    ctx.beginPath();
+    ctx.ellipse(
+        0,
+        type.radius * 0.7,
+        type.radius,
+        8,
+        0,
+        0,
+        Math.PI * 2
+    );
+    ctx.fill();
+
+    if (target.dashTime > 0) {
+
+        ctx.strokeStyle = "#ffffff99";
+        ctx.lineWidth = 3;
+
+        for (let i = 0; i < 3; i++) {
+
+            ctx.beginPath();
+
+            ctx.moveTo(
+                -target.vx * 30,
+                -target.vy * 30 + i * 8
+            );
+
+            ctx.lineTo(
+                -target.vx * 60,
+                -target.vy * 60 + i * 8
+            );
+
+            ctx.stroke();
+        }
+    }
+
+    if (
+        target.id === "snips" ||
+        target.id === "golden"
+    ) {
+
+        drawSnips(target, type);
+
+    } else {
+
+        drawOriginal(target,type);
+    }
+
+    // Health bar
+
+    if (type.hp > 1) {
+
+        const width = type.radius * 2;
+
+        ctx.fillStyle = "#243020";
+
+        ctx.fillRect(
+            -width / 2,
+            -type.radius - 13,
+            width,
+            6
+        );
+
+        ctx.fillStyle = "#ff625d";
+
+        ctx.fillRect(
+            -width / 2,
+            -type.radius - 13,
+            width * Math.max(0, target.hp / type.hp),
+            6
+        );
+    }
+
+    // Name
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    ctx.font = "bold 12px Arial";
+
+    ctx.fillStyle = "#243020";
+
+    ctx.fillText(
+        type.name,
+        0,
+        type.radius + 19
+    );
+
+    ctx.restore();
+}
+
+// ========================================
+// DRAW EFFECTS
+// ========================================
+
+function drawEffects() {
+
+    for (const effect of effects) {
+
+        ctx.strokeStyle =
+            "rgba(255,220,150," +
+            Math.max(0, effect.life) + ")";
+
+        ctx.lineWidth = 5;
+
+        ctx.beginPath();
+
+        ctx.arc(
+            effect.x,
+            effect.y,
+            effect.radius,
+            0,
+            Math.PI * 2
+        );
+
+        ctx.stroke();
+    }
+
+    for (const bread of decoys) {
+
+        ctx.font = "35px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        ctx.fillText("🍞", bread.x, bread.y);
+    }
+
+    for (const p of particles) {
+
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, 5, 5);
+    }
+
+    for (const text of floatingText) {
+
+        ctx.save();
+
+        ctx.globalAlpha = Math.min(1, text.life * 2);
+
+        ctx.font = "bold 22px Arial";
+        ctx.textAlign = "center";
+
+        ctx.strokeStyle = "#243020";
+        ctx.lineWidth = 4;
+
+        ctx.strokeText(
+            text.text,
+            text.x,
+            text.y
+        );
+
+        ctx.fillStyle = text.color;
+
+        ctx.fillText(
+            text.text,
+            text.x,
+            text.y
+        );
+
+        ctx.restore();
+    }
+}
+
+// ========================================
+// DRAW BETWEEN DAYS
+// ========================================
+
+function drawWaiting() {
+
+    ctx.fillStyle = "rgba(15,25,35,0.65)";
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 48px Arial";
+
+    ctx.fillText(
+        "DAY " + game.day,
+        W / 2,
+        H / 2 - 65
+    );
+
+    ctx.font = "24px Arial";
+    ctx.fillStyle = "#a4ef91";
+
+    ctx.fillText(
+        "Ready to hunt?",
+        W / 2,
+        H / 2 - 15
+    );
+
+    ctx.font = "18px Arial";
+    ctx.fillStyle = "#ffffff";
+
+    ctx.fillText(
+        "Upgrade your skills, then start the next day.",
+        W / 2,
+        H / 2 + 30
+    );
+
+    ctx.fillStyle = "#ffdc6b";
+
+    ctx.fillText(
+        "Available points: " + format(game.points),
+        W / 2,
+        H / 2 + 65
+    );
+
+    if (dayCaught > 0) {
+
+        ctx.fillStyle = "#ffffff";
+
+        ctx.fillText(
+            "Last hunt: " + dayCaught +
+            " creatures • " + format(dayEarned) + " points",
+            W / 2,
+            H / 2 + 100
+        );
+    }
+}
+
+// ========================================
+// HUD
+// ========================================
+
+function updateHUD() {
+
+    $("day").textContent = game.day;
+    $("points").textContent = format(game.points);
+
+    $("time").textContent = (
+        running ? remaining : dayLength()
+    ).toFixed(1);
+
+    $("power").textContent = clickPower();
+    $("pixelCoins").textContent = format(game.pixelCoins);
+
+    const percent = running
+        ? remaining / roundDuration * 100
+        : 100;
+
+    $("timerBar").style.width =
+        Math.max(0, percent) + "%";
+
+    $("timerBar").style.background =
+        percent < 20 ? "#ff625d" : "#9ce878";
+
+    $("startButton").disabled = running;
+
+    $("startButton").textContent = running
+        ? "HUNTING..."
+        : "START DAY " + game.day;
+
+    $("menuButtons").querySelectorAll("button")
+        .forEach(button => {
+            button.disabled = running;
+        });
+}
+
+function notify(text) {
+    $("message").textContent = text;
+}
+
+// ========================================
+// MENUS
+// ========================================
+
+function openPanel(id) {
+
+    if (running) return;
+
+    const panel = $(id);
+
+    const wasOpen = !panel.classList.contains("hidden");
+
+    document.querySelectorAll(".panel").forEach(p => {
+        p.classList.add("hidden");
+    });
+
+    if (!wasOpen) {
+        panel.classList.remove("hidden");
+    }
+
+    refreshMenus();
+}
+
+function refreshMenus() {
+
+    drawSkillTree();
+    drawCreatureList();
+    drawRebirthMenu();
+    drawStatistics();
+}
+
+// ========================================
+// SKILL TREE
+// ========================================
+
+function upgradeNode(id, prerequisite = true) {
+
+    const data = upgradeData.find(u => u.id === id);
+
+    const level = game.upgrades[id];
+    const cost = upgradeCost(id);
+
+    const maxed = level >= data.max;
+
+    const disabled =
+        running ||
+        maxed ||
+        !prerequisite ||
+        game.points < cost;
+
+    return `
+        <div class="node ${!prerequisite ? "locked" : ""}">
+            <h3>${data.icon} ${data.name}</h3>
+            <p>Level ${level} / ${data.max}</p>
+            <p>${data.description}</p>
+            <button
+                ${disabled ? "disabled" : ""}
+                onclick="buyUpgrade('${id}')"
+            >
+                ${maxed ? "MAX LEVEL" :
+                    !prerequisite ? "LOCKED" :
+                    format(cost) + " points"}
+            </button>
+        </div>
+    `;
+}
+
+function creatureNode(creature, index) {
+
+    const owned = game.unlocked.includes(creature.id);
+
+    const prerequisite = index === 0 ||
+        game.unlocked.includes(creatures[index - 1].id);
+
+    return `
+        <div class="node
+            ${owned ? "owned" : ""}
+            ${!prerequisite ? "locked" : ""}">
+
+            <h3>${creature.icon} ${creature.name}</h3>
+
+            <p>
+                ${creature.hp} HP •
+                ${format(creature.points)} base points
+            </p>
+
+            <p>${creature.ability}</p>
+
+            <button
+                ${owned ||
+                !prerequisite ||
+                game.points < creature.cost ||
+                running ? "disabled" : ""}
+
+                onclick="unlockCreature('${creature.id}')"
+            >
+                ${owned ? "UNLOCKED" :
+                    !prerequisite ? "LOCKED" :
+                    format(creature.cost) + " points"}
+            </button>
+        </div>
+    `;
+}
+
+function drawSkillTree(){
+ const nodes=[{id:"snips",x:450,y:75,c:creatures[0]},...[["power",100,240],["time",330,240],["multiplier",780,240],["critical",100,420],["spawn",330,420],["luck",780,420]].map(([id,x,y])=>({id,x,y,u:upgradeData.find(u=>u.id===id)})),...creatures.slice(1).map((c,i)=>({id:c.id,x:550,y:240+i*180,c}))];
+ const links=[["snips","power"],["snips","time"],["snips","multiplier"],["power","critical"],["time","spawn"],["multiplier","luck"],...creatures.slice(1).map((c,i)=>[creatures[i].id,c.id])];
+ const ready=id=>id==="critical"?game.upgrades.power>=2:id==="spawn"?game.upgrades.time>=1:id==="luck"?game.upgrades.multiplier>=2:true;
+ const owned=n=>n.c?game.unlocked.includes(n.id):game.upgrades[n.id]>0;
+ const available=n=>n.c?game.unlocked.includes(creatures[creatures.indexOf(n.c)-1]?.id):ready(n.id);
+ const height=240+(creatures.length-2)*180+100;
+ $("skillTree").innerHTML=`<div class="treeScroll"><div class="treeMap" style="height:${height}px"><svg width="900" height="${height}" style="position:absolute;inset:0;pointer-events:none">${links.map(([a,b])=>{const p=nodes.find(n=>n.id===a),q=nodes.find(n=>n.id===b);return `<path d="M${p.x} ${p.y} L${q.x} ${q.y}" stroke="${owned(q)?'#a4ef91':available(q)?'#719bb9':'#34465e'}" stroke-width="4" fill="none"/>`}).join('')}</svg>${nodes.map(n=>{const has=owned(n),ok=available(n),cost=n.c?n.c.cost:upgradeCost(n.id),max=n.c?has:game.upgrades[n.id]>=n.u.max;return `<button class="mapNode ${has?'earned':''} ${!has&&!ok?'unavailable':''} ${ok&&!max&&game.points>=cost?'affordable':''}" style="left:${n.x}px;top:${n.y}px" title="${n.c?n.c.ability:n.u.description}" onclick="${n.c?'unlockCreature':'buyUpgrade'}('${n.id}')" ${max||!ok||game.points<cost||running?'disabled':''}><strong>${n.c?n.c.icon:n.u.icon} ${n.c?n.c.name:n.u.name}</strong><small>${n.c?`${n.c.hp} HP • ${format(n.c.points)} pts`: `Lv ${game.upgrades[n.id]} / ${n.u.max}`}</small><small>${n.c?n.c.ability:n.u.description}</small><b>${max?(n.c?'UNLOCKED':'MAX'):!ok?'LOCKED':format(cost)+' points'}</b></button>`}).join('')}</div></div>`;
+}
+// ========================================
+// CREATURE ENCYCLOPEDIA
+// ========================================
+
+function drawCreatureList() {
+
+    $("creatureList").innerHTML =
+        creatures.map(creature => {
+
+            const unlocked =
+                game.unlocked.includes(creature.id);
+
+            return `
+                <div class="node
+                    ${unlocked ? "owned" : "locked"}">
+
+                    <h2>${unlocked ? creature.icon : "❔"}</h2>
+
+                    <h3>
+                        ${unlocked ? creature.name : "Unknown"}
+                    </h3>
+
+                    <p>
+                        ${unlocked ? creature.ability :
+                            "Unlock this creature in the skill tree."}
+                    </p>
+
+                    ${unlocked ? `
+                        <p>Health: ${creature.hp}</p>
+                        <p>Base points: ${format(creature.points)}</p>
+                        <p>Caught: ${format(
+                            game.caught[creature.id] || 0
+                        )}</p>
+                    ` : ""}
+                </div>
+            `;
+
+        }).join("");
+}
+
+// ========================================
+// REBIRTH MENU
+// ========================================
+
+function drawRebirthMenu() {
+
+    const reward = rebirthReward();
+
+    $("rebirthReward").textContent =
+        "🪙 Rebirth reward: " +
+        format(reward) + " Pixel Coins";
+
+    $("rebirthProgress").textContent =
+        format(game.runEarned) +
+        " points earned this run • " +
+        format(50000 - game.runEarned % 50000) +
+        " until next Pixel Coin";
+
+    $("rebirthButton").disabled =
+        reward < 1 || running;
+
+    $("permanentTree").innerHTML =
+        `<div class="permanentRoot">🪙 Pixel Coins</div><div class="permanentBranches">` + permanentData.map(data => {
+
+            const level = game.permanent[data.id];
+            const cost = permanentCost(data.id);
+            const maxed = level >= data.max;
+
+            return `
+                <div class="node">
+                    <h3 class="gold">
+                        ${data.icon} ${data.name}
+                    </h3>
+
+                    <p>Level ${level} / ${data.max}</p>
+
+                    <p>${data.description}</p>
+
+                    <button
+                        ${maxed ||
+                        game.pixelCoins < cost ||
+                        running ? "disabled" : ""}
+
+                        onclick="buyPermanent('${data.id}')"
+                    >
+                        ${maxed ? "MAX LEVEL" :
+                            cost + " Pixel Coins"}
+                    </button>
+                </div>
+            `;
+
+        }).join("") + `</div>`;
+}
+
+// ========================================
+// STATISTICS
+// ========================================
+
+function drawStatistics() {
+
+    $("statistics").innerHTML = `
+
+        <p>Lifetime points: ${format(game.lifetimeEarned)}</p>
+
+        <p>Current run earnings: ${format(game.runEarned)}</p>
+
+        <p>Creatures caught: ${format(game.totalCaught)}</p>
+
+        <p>Total clicks: ${format(game.totalClicks)}</p>
+
+        <p>Best hunting day: ${format(game.bestDay)} points</p>
+
+        <p>Rebirths: ${game.rebirths}</p>
+
+        <p>Point multiplier: ${pointMultiplier().toFixed(2)}×</p>
+
+        <p>Critical chance: ${Math.round(
+            criticalChance() * 100
+        )}%</p>
+
+        <p>Creature slots: ${maxTargets()}</p>
+
+        <h3>🏆 Achievements</h3>
+
+        ${Object.entries(achievementNames).map(([id, name]) => `
+            <p>
+                ${game.achievements.includes(id) ? "🏆" : "🔒"}
+                ${name}
+            </p>
+        `).join("")}
+    `;
+}
+
+// ========================================
+// MAIN GAME LOOP
+// ========================================
+
+function gameLoop(now) {
+
+    const dt = Math.min(
+        0.1,
+        (now - lastTime) / 1000
+    );
+
+    lastTime = now;
+
+    if (running && !document.hidden) {
+
+        remaining -= dt;
+
+        if (remaining <= 0) {
+
+            endDay();
+
+        } else {
+
+            for (const target of targets) {
+                updateTarget(target, dt);
+            }
+
+            spawnTimer += dt;
+
+            if (
+                spawnTimer >= 0.35 &&
+                targets.length < maxTargets()
+            ) {
+
+                spawnCreature();
+                spawnTimer = 0;
+            }
+        }
+    }
+
+    updateEffects(dt);
+
+    drawBackground();
+
+    for (const target of targets) {
+        drawCreature(target);
+    }
+
+    drawEffects();
+
+    if (!running) {
+        drawWaiting();
+    }
+
+    updateHUD();
+
+    requestAnimationFrame(gameLoop);
+}
+
+// ========================================
+// RESTORE AN UNFINISHED DAY
+// ========================================
+
+if (
+    game.activeRound &&
+    game.activeRound.remaining > 0
+) {
+
+    running = true;
+
+    remaining = game.activeRound.remaining;
+    roundDuration = game.activeRound.roundDuration;
+
+    dayEarned = game.activeRound.dayEarned;
+    dayCaught = game.activeRound.dayCaught;
+
+    targets = game.activeRound.targets || [];
+    decoys = game.activeRound.decoys || [];
+
+    notify("Your previous hunting day has resumed!");
+}
+
+// ========================================
+// AUTOSAVE
+// ========================================
+
+setInterval(() => {
+    saveGame(true);
+}, 2000);
+
+window.addEventListener("pagehide", () => {
+    saveGame(true);
+});
+
+document.addEventListener("visibilitychange", () => {
+
+    if (document.hidden) {
+        saveGame(true);
+    }
+
+    lastTime = performance.now();
+});
+
+// ========================================
+// START GAME
+// ========================================
+
+updateHUD();
+refreshMenus();
+
+requestAnimationFrame(gameLoop);
+
+</script>
+</body>
+</html>
+
+
+
+

@@ -4,6 +4,16 @@ const ctx = canvas.getContext("2d");
 
  // SCROLLING CAMERA
 let cameraX = 0;
+// LEVEL 15 - VERTICAL VOLCANIC ESCAPE
+let cameraY = 0;
+let worldHeight = 450;
+
+let risingLavaY = 0;
+let lavaCountdownStart = null;
+
+let LAVA_COUNTDOWN = 15000;
+let level15Attempts = 0;
+const LAVA_RISE_SPEED = 1.5;
 let worldWidth = 800;
 
 // Our player
@@ -578,12 +588,12 @@ if (!developerMode) {
         visitPlanet("icePlanet");
     } else if (currentLevel >= 13 && currentLevel <= 14) {
         visitPlanet("lavaPlanet");
-    } else if (currentLevel === 15) {
+    } else if (currentLevel === 16) {
         visitPlanet("moon");
     }
 }
     // Automatically save newly unlocked levels
-    if (!developerMode && currentLevel !== 15) {
+    if (!developerMode && currentLevel !== 16) {
         if (currentLevel > gameProgress.highestLevel) {
             let world = 1;
 
@@ -768,7 +778,7 @@ if (currentLevel >= 7 && currentLevel < 13 && !portalIceMelted) {
     }
 }
     if (keys["Space"] && !player.jumping && !portalTraveling) {
-       player.velocityY = (currentLevel === 15 && !insideResearchCenter)
+       player.velocityY = (currentLevel === 16 && !insideResearchCenter)
     ? jumpPower * 0.5
     : jumpPower;
         player.jumping = true;
@@ -776,7 +786,7 @@ if (currentLevel >= 7 && currentLevel < 13 && !portalIceMelted) {
 
     const previousBottom = player.y + player.height;
 
-   player.velocityY += (currentLevel === 15 && !insideResearchCenter)
+   player.velocityY += (currentLevel === 16 && !insideResearchCenter)
     ? gravity / 6
     : gravity;
     player.y += player.velocityY;
@@ -904,7 +914,42 @@ player.x = Math.max(
 );
 
 // Make the camera follow on scrolling levels
-if (currentLevel === 5 || currentLevel >= 7) {
+if (currentLevel === 15) {
+    cameraX = 0;
+
+    const elapsed = performance.now() - lavaCountdownStart;
+
+    const progress = Math.max(
+        0,
+        Math.min(1, (elapsed - LAVA_COUNTDOWN) / 22000)
+    );
+
+    cameraY = (worldHeight - canvas.height) *
+        (1 - Math.pow(progress, 1.5));
+        // Lava follows the bottom of the scrolling screen
+// LAVA SURGE!
+const surge = Math.max(
+    0,
+    Math.min(1, (elapsed - LAVA_COUNTDOWN) / 600)
+);
+
+risingLavaY = cameraY + canvas.height
+    - 30
+    - surge * 70;
+// Prevent Captain Pixel from climbing offscreen
+if (player.y < cameraY + 10) {
+    player.y = cameraY + 10;
+    player.velocityY = Math.max(0, player.velocityY);
+}
+
+// Restart if Captain Pixel touches lava
+if (elapsed >= LAVA_COUNTDOWN &&
+    player.y + player.height >= risingLavaY) {
+
+    loadLevel15();
+    return;
+}
+} else if (currentLevel === 5 || currentLevel >= 7) {
     cameraX = Math.max(
         0,
         Math.min(
@@ -918,7 +963,12 @@ if (currentLevel === 5 || currentLevel >= 7) {
 
 
     // Restart if player falls off the screen
-    if (player.y > canvas.height) {
+    if (currentLevel === 15 && player.y > worldHeight) {
+    loadLevel15();
+    return;
+}
+
+if (currentLevel !== 15 && player.y > canvas.height) {
         player.x = 60;
         player.y = 300;
         player.velocityY = 0;
@@ -1076,11 +1126,13 @@ else if (currentLevel === 13) {
     loadLevel14();
 }
 else if (currentLevel === 14) {
+    loadLevel15();
+}
+else if (currentLevel === 15) {
     portalTraveling = false;
     portalTravelStart = null;
     gameWon = true;
 }
-
 
 } // End portal travel timer
     } // End portal travel timer
@@ -1210,6 +1262,17 @@ function updateRocketParticles() {
 }
 
 function draw() {
+    if (currentLevel === 15) {
+    drawLevel15();
+
+    ctx.save();
+    ctx.translate(0, -cameraY);
+
+    drawCaptainPixel();
+
+    ctx.restore();
+    return;
+}
 if (currentLevel === DEV_DUCK_MOON_LEVEL &&
     insideDevDuckLab) {
     drawDevDuckLab();
@@ -1826,7 +1889,7 @@ else if (currentLevel === 12 && avalancheStage === "arena") {
     ctx.restore();
 }
 // RESEARCH MOON BACKGROUND
-if (currentLevel === 15) {
+if (currentLevel === 16) {
     ctx.save();
 
     // Dark lunar sky
@@ -1920,7 +1983,7 @@ drawAbsorptionEffects();
     // GLOWING SPACE PLATFORMS!
     for (const platform of platforms) {
         // WORLD 3 - VOLCANIC ROCK PLATFORMS
-if (currentLevel === 15) {
+if (currentLevel === 16) {
     ctx.fillStyle = "#737d8c";
     ctx.fillRect(
         platform.x,
@@ -3174,7 +3237,7 @@ ctx.font = "bold 24px Arial";
 ctx.textAlign = "center";
 
 ctx.fillText(
-    "LEVEL " + currentLevel,
+currentLevel === 16 ? "RESEARCH MOON" : "LEVEL " + currentLevel,
     canvas.width / 2,
     35
 );
@@ -5809,14 +5872,14 @@ const galaxyPlanets = [
         name: "Lava Planet",
         color: "#ff6622",
         firstLevel: 13,
-        lastLevel: 14
+        lastLevel: 15
     },
     {
         world: 4,
         name: "Research Moon",
         color: "#b8c5d6",
-        firstLevel: 15,
-        lastLevel: 15
+        firstLevel: 16,
+        lastLevel: 16
     }
 ];
 window.addEventListener("keydown", (event) => {
@@ -5841,7 +5904,7 @@ function toggleGalaxyMap() {
 }
 
 function isLevelUnlocked(level) {
-    if (level === 15) {
+    if (level === 16) {
     return developerMode ||
         gameProgress.highestWorld >= 3;
 }
@@ -5940,7 +6003,8 @@ if (level === 1) {
         loadLevel12,
         loadLevel13,
         loadLevel14,
-        loadLevel15
+loadLevel15,
+loadMoon
     ];
 
     const loader = loaders[level - 1];
@@ -6108,10 +6172,10 @@ ctx.globalAlpha = 1;
             ctx.fillStyle = unlocked ?
                 "#ffffff" : "#777777";
 
-            ctx.font = "bold 22px Arial";
+            ctx.font = level === 16 ? "bold 16px Arial" : "bold 22px Arial";
 
             ctx.fillText(
-                unlocked ? level : "X",
+            unlocked ? (level === 16 ? "Moon" : level) : "X",
                 x + 32.5,
                 y + 35
             );
@@ -8579,13 +8643,13 @@ function drawAirlockAnimation() {
     ctx.restore();
 }
 function nearResearchAirlock() {
-    return currentLevel === 15 &&
+    return currentLevel === 16 &&
         Math.abs(player.x + player.width / 2 - 1200) < 65 &&
         Math.abs(player.y + player.height - 410) < 50;
 }
 
 window.addEventListener("keydown", function(e) {
-    if (e.repeat || currentLevel !== 15) return;
+    if (e.repeat || currentLevel !== 16) return;
     if (e.key.toLowerCase() !== "e") return;
     if (tabletMenuOpen || galaxyMapOpen) return;
 
@@ -8598,7 +8662,7 @@ window.addEventListener("keydown", function(e) {
     }
 });
 function drawResearchInterior() {
-    if (currentLevel !== 15 || !insideResearchCenter) return;
+    if (currentLevel !== 16 || !insideResearchCenter) return;
 
     ctx.save();
 
@@ -8643,7 +8707,7 @@ function drawResearchInterior() {
 let researchDialogueOpen = false;
 
 function nearResearchReception() {
-    return currentLevel === 15 &&
+    return currentLevel === 16 &&
         insideResearchCenter &&
         Math.abs(player.x + player.width / 2 - 1500) < 120 &&
         Math.abs(player.y + player.height - 410) < 60;
@@ -8710,7 +8774,7 @@ if (creatureDatabase
 }
 canvas.addEventListener("click", function(e) {
     if (!researchDialogueOpen ||
-        currentLevel !== 15 ||
+        currentLevel !== 16 ||
         !insideResearchCenter) return;
 
     const rect = canvas.getBoundingClientRect();
@@ -8792,7 +8856,7 @@ ctx.fillText(researchDeliveryMessage, 45, 275);
     ctx.restore();
 }
 function drawCreatureHabitats() {
-    if (currentLevel !== 15 || !insideResearchCenter) return;
+    if (currentLevel !== 16 || !insideResearchCenter) return;
 
     ctx.save();
 
@@ -8852,7 +8916,7 @@ function drawCreatureHabitats() {
     ctx.restore();
 }
 function drawResearchReception() {
-    if (currentLevel !== 15 || !insideResearchCenter) return;
+    if (currentLevel !== 16 || !insideResearchCenter) return;
 
     ctx.save();
 
@@ -8937,7 +9001,7 @@ if (nearResearchReception()) {
 function drawMoonResearchCenter() {
     drawResearchReception();
     drawCreatureHabitats();
-    if (currentLevel !== 15 || insideResearchCenter) return;
+    if (currentLevel !== 16 || insideResearchCenter) return;
 
     ctx.save();
     ctx.translate(900, 410);
@@ -9013,10 +9077,11 @@ if (nearResearchAirlock()) {
     ctx.restore();
 }
 // DEV DUCK SECRET LAB
-const DEV_DUCK_MOON_LEVEL = 15;
+const DEV_DUCK_MOON_LEVEL = 16;
 
 let insideDevDuckLab = false;
 let devDuckCaptureTime = null;
+let devDuckCaptureStart = null;
 let devDuckEscaping = false;
 let devDuckWarningUntil = 0;
 let devDuckEscapeLevel = null;
@@ -9077,11 +9142,12 @@ window.addEventListener("keydown", function(e) {
     !devDuckEscaped) {
         discoverCreature("devDuck");
 
-        if (absorbCreature("devDuck")) {
-            devDuckCaptureTime = Date.now();
-            unlockAchievement("duckCollectorAchievement");
-            console.log("DEV DUCK CAPTURED!");
-        }
+        if (devDuckCaptureStart === null &&
+    gameProgress.tabletUnlocked &&
+    !gameProgress.capturedCreatures.includes("devDuck")) {
+
+    devDuckCaptureStart = performance.now();
+}
 
         return;
     }
@@ -9230,9 +9296,42 @@ ctx.fillStyle = "#334155";
 ctx.fillRect(deskX + 80, 310, 80, 10);
 
 // DEV DUCK HIMSELF
-if (!gameProgress.capturedCreatures.includes("devDuck") &&
+if (devDuckCaptureStart !== null) {
+
+    const progress = Math.min(
+        (performance.now() - devDuckCaptureStart) / 3000,
+        1
+    );
+
+    const duckX = deskX + 40;
+    const duckY = 290;
+
+    const targetX = player.x + player.width / 2;
+    const targetY = player.y + player.height / 2;
+
+    ctx.save();
+
+    ctx.translate(
+        duckX + (targetX - duckX) * progress,
+        duckY + (targetY - duckY) * progress
+    );
+
+    ctx.rotate(progress * Math.PI * 8);
+
+    ctx.scale(1 - progress, 1 - progress);
+
+    ctx.font = "65px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    ctx.fillText("🐥", 0, 0);
+
+    ctx.restore();
+
+} else if (!gameProgress.capturedCreatures.includes("devDuck") &&
     !devDuckEscaping &&
     !devDuckEscaped) {
+
     ctx.font = "65px Arial";
     ctx.fillText("🐥", deskX + 40, 315);
 
@@ -9270,13 +9369,239 @@ ctx.fillText("EXIT", 40, 300);
 ctx.fillText("Press E", 40, 285);
     ctx.restore();
 }
+function drawLevel15() {
+    // Volcanic background
+    const sky = ctx.createLinearGradient(
+        0, 0, 0, canvas.height
+    );
+
+    sky.addColorStop(0, "#180b19");
+    sky.addColorStop(1, "#70251b");
+
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.save();
+    ctx.translate(0, -cameraY);
+
+    // Volcano walls
+    ctx.fillStyle = "#392020";
+    ctx.fillRect(0, 0, 35, worldHeight);
+    ctx.fillRect(canvas.width - 35, 0, 35, worldHeight);
+// VOLCANIC ROCK BACKGROUND
+for (let i = 0; i < 180; i++) {
+    const x = (i * 137) % canvas.width;
+    const y = (i * 173) % worldHeight;
+    const size = 20 + (i % 5) * 12;
+
+    ctx.fillStyle = i % 2 === 0
+        ? "#392020"
+        : "#482525";
+
+    ctx.beginPath();
+    ctx.moveTo(x - size, y);
+    ctx.lineTo(x - size / 2, y - size);
+    ctx.lineTo(x + size / 2, y - size);
+    ctx.lineTo(x + size, y);
+    ctx.lineTo(x + size / 2, y + size);
+    ctx.lineTo(x - size / 2, y + size);
+    ctx.closePath();
+    ctx.fill();
+}
+    // Platforms
+    for (const platform of platforms) {
+        ctx.fillStyle = "#57352c";
+        ctx.fillRect(
+            platform.x, platform.y,
+            platform.width, platform.height
+        );
+
+        ctx.fillStyle = "#ff8844";
+        ctx.fillRect(
+            platform.x, platform.y,
+            platform.width, 4
+        );
+    }
+// ESCAPE PORTAL
+ctx.save();
+
+ctx.translate(
+    finishFlag.x + 10,
+    finishFlag.y + 35
+);
+
+ctx.shadowColor = "#a855f7";
+ctx.shadowBlur = 25;
+
+ctx.fillStyle = "#a855f7";
+ctx.beginPath();
+ctx.ellipse(0, 0, 25, 40, 0, 0, Math.PI * 2);
+ctx.fill();
+
+ctx.rotate(performance.now() / 500);
+
+ctx.strokeStyle = "#e9d5ff";
+ctx.lineWidth = 4;
+
+ctx.beginPath();
+ctx.ellipse(0, 0, 15, 25, 0, 0, Math.PI * 2);
+ctx.stroke();
+
+ctx.restore();
+    // Rising lava
+    ctx.fillStyle = "#ff4400";
+    ctx.fillRect(
+        0, risingLavaY,
+        canvas.width, worldHeight
+    );
+
+    // Animated lava surface
+    ctx.fillStyle = "#ffcc33";
+
+    for (let x = 0; x < canvas.width; x += 20) {
+        const wave = Math.sin(
+            x / 30 + performance.now() / 150
+        ) * 5;
+
+        ctx.fillRect(x, risingLavaY + wave, 20, 8);
+    }
+
+    ctx.restore();
+
+    // Countdown
+    const remaining = Math.max(
+        0,
+        Math.ceil(
+            (LAVA_COUNTDOWN -
+            (performance.now() - lavaCountdownStart)) / 1000
+        )
+    );
+
+    ctx.textAlign = "center";
+    ctx.font = "bold 26px Arial";
+    ctx.fillStyle = "#ffcc33";
+
+    ctx.fillText(
+        remaining > 0
+            ? "LAVA RISING IN: " + remaining
+            : "ESCAPE THE VOLCANO!",
+        canvas.width / 2,
+        40
+    );
+
+    ctx.textAlign = "left";
+}
 function loadLevel15() {
+    level15Attempts++;
+
+LAVA_COUNTDOWN = level15Attempts === 1
+    ? 15000
+    : 5000;
+    loadLevel14();
+
+    currentLevel = 15;
+
+    worldWidth = canvas.width;
+    worldHeight = 3000;
+
+    cameraX = 0;
+    cameraY = worldHeight - canvas.height;
+
+    // Clear old enemies and obstacles
+    magmaSlugs = [];
+    slugFireTrails = [];
+    slugLavaBalls = [];
+    lavaPools = [];
+    lavaFireballs = [];
+    spikes = [];
+    coins = [];
+    astronauts = [];
+
+    gemTollPaid = true;
+
+    // Starting platform
+    platforms = [
+        {
+            x: 0,
+            y: 2960,
+            width: canvas.width,
+            height: 40
+        }
+    ];
+
+    // Platforms climbing up the volcano
+    // NATURAL VOLCANO PLATFORM MAP
+platforms.push(
+    { x: 120, y: 2880, width: 170, height: 20 },
+    { x: 250, y: 2805, width: 110, height: 20 },
+    { x: 310, y: 2710, width: 180, height: 20 },
+    { x: 350, y: 2640, width: 90, height: 20 },
+    { x: 220, y: 2550, width: 160, height: 20 },
+    { x: 90,  y: 2480, width: 150, height: 20 },
+    { x: 60,  y: 2390, width: 100, height: 20 },
+    { x: 110, y: 2305, width: 180, height: 20 },
+    { x: 330, y: 2305, width: 120, height: 20 },
+    { x: 240, y: 2220, width: 130, height: 20 },
+    { x: 340, y: 2140, width: 140, height: 20 },
+    { x: 390, y: 2045, width: 100, height: 20 },
+    { x: 290, y: 1970, width: 150, height: 20 },
+    { x: 140, y: 1880, width: 170, height: 20 },
+    { x: 180, y: 1810, width: 80, height: 20 },
+    { x: 70,  y: 1715, width: 160, height: 20 },
+    { x: 130, y: 1630, width: 110, height: 20 },
+    { x: 260, y: 1550, width: 180, height: 20 },
+    { x: 80,  y: 1550, width: 100, height: 20 },
+    { x: 360, y: 1455, width: 120, height: 20 },
+    { x: 320, y: 1380, width: 90, height: 20 },
+    { x: 210, y: 1290, width: 140, height: 20 },
+    { x: 100, y: 1210, width: 130, height: 20 },
+    { x: 60,  y: 1120, width: 100, height: 20 },
+    { x: 100, y: 1045, width: 160, height: 20 },
+    { x: 220, y: 950,  width: 100, height: 20 },
+    { x: 330, y: 870,  width: 150, height: 20 },
+    { x: 370, y: 790,  width: 100, height: 20 },
+    { x: 270, y: 700,  width: 120, height: 20 },
+    { x: 130, y: 625,  width: 160, height: 20 },
+    { x: 80,  y: 530,  width: 110, height: 20 },
+    { x: 150, y: 450,  width: 130, height: 20 },
+    { x: 260, y: 360,  width: 110, height: 20 },
+    { x: 350, y: 270,  width: 120, height: 20 },
+    { x: 310, y: 220,  width: 100, height: 20 }
+);
+
+    // Captain Pixel starts at the bottom
+    player.x = 180;
+    player.y = 2960 - player.height;
+    player.velocityY = 0;
+    player.jumping = false;
+
+    // Final escape platform
+platforms.push({
+    x: 300,
+    y: 155,
+    width: 220,
+    height: 20
+});
+
+// Escape portal at the top
+finishFlag.x = 410;
+finishFlag.y = 85;
+
+    // Rising lava
+    risingLavaY = worldHeight;
+    lavaCountdownStart = performance.now();
+
+    gameWon = false;
+    portalTraveling = false;
+    portalTravelStart = null;
+}
+function loadMoon() {
     insideResearchCenter = false;
 airlockAnimating = false;
 airlockSwitched = false;
     loadLevel14();
 
-    currentLevel = 15;
+    currentLevel = 16;
     worldWidth = 4000;
     cameraX = 0;
 
@@ -9498,6 +9823,19 @@ function drawGemHUD() {
 }
 
 function gameLoop() {
+    if (devDuckCaptureStart !== null &&
+    performance.now() - devDuckCaptureStart >= 3000) {
+
+    devDuckCaptureStart = null;
+
+    if (absorbCreature("devDuck")) {
+        devDuckCaptureTime = Date.now();
+
+        unlockAchievement("duckCollectorAchievement");
+
+        console.log("DEV DUCK CAPTURED!");
+    }
+}
     // SAVE FILE SELECTION SCREEN
 if (saveSelectionOpen) {
     drawSaveSelection();
@@ -9639,7 +9977,7 @@ requestAnimationFrame(gameLoop);
 return;
 }
     if (researchDialogueOpen &&
-    currentLevel === 15 &&
+    currentLevel === 16 &&
     insideResearchCenter) {
 
     draw();
@@ -9648,7 +9986,7 @@ return;
     requestAnimationFrame(gameLoop);
     return;
 }
-    if (airlockAnimating && currentLevel === 15) {
+    if (airlockAnimating && currentLevel === 16) {
     const elapsed = performance.now() - airlockStart;
 
     // Switch rooms while the doors are closed
