@@ -360,6 +360,72 @@ aspect-ratio: 1;
     font-weight: bold;
     min-height: 25px;
 }
+#cloverPanel {
+    position: relative;
+    overflow: hidden;
+    max-width: 480px;
+    margin: 10px auto;
+    padding: 10px;
+    background: #654477;
+    border: 2px solid #c9a0ff;
+    border-radius: 15px;
+    align-items: center;
+    gap: 15px;
+}
+
+#cloverAvatar {
+    position: relative;
+    z-index: 1;
+    width: 140px;
+    height: 120px;
+    border-radius: 12px;
+}
+
+#cloverDialogue {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    background: white;
+    color: #49305c;
+    padding: 15px;
+    border-radius: 15px;
+    font-size: 20px;
+    font-weight: bold;
+    text-align: center;
+}
+#willowPanel {
+    position: relative;
+overflow: hidden;
+    max-width: 480px;
+    margin: 10px auto;
+    padding: 10px;
+    background: #203e59;
+    border: 2px solid #79c9e7;
+    border-radius: 15px;
+    align-items: center;
+    gap: 15px;
+}
+
+#willowAvatar {
+    position: relative;
+z-index: 1;
+    width: 140px;
+    height: 120px;
+    border-radius: 12px;
+}
+
+#willowDialogue {
+    position: relative;
+z-index: 1;
+    flex: 1;
+    background: white;
+    color: #233044;
+    padding: 15px;
+    border-radius: 15px;
+    font-size: 20px;
+    font-weight: bold;
+    text-align: center;
+}
 </style>
 </head>
 
@@ -396,7 +462,7 @@ aspect-ratio: 1;
     <h2>Choose Your Opponent</h2>
 
     <button onclick="startGame('bad')">
-        🟢 Bad Bot
+        🐱 Clover — Beginner
     </button>
 
     <button onclick="startGame('ok')">
@@ -408,7 +474,7 @@ aspect-ratio: 1;
     </button>
 
     <button onclick="startGame('grandmaster')">
-        🔴 Grandmaster Bot
+        🐈‍⬛ Willow — Grandmaster
     </button>
 
     <button onclick="startGame('two')">
@@ -458,12 +524,21 @@ aspect-ratio: 1;
 
 </div>
 <div id="gameArea">
+    
 
     <h2 id="modeName"></h2>
 
     <div id="status"></div>
 
     <div id="capturedBlack"></div>
+<div id="cloverPanel" style="display: none;">
+    <canvas id="cloverAvatar" width="140" height="120"></canvas>
+    <div id="cloverDialogue">Meeeeow!</div>
+</div>
+<div id="willowPanel" style="display: none;">
+    <canvas id="willowAvatar" width="140" height="120"></canvas>
+    <div id="willowDialogue">Brr brr!</div>
+</div>
 
     <div id="board"></div>
 
@@ -489,6 +564,363 @@ aspect-ratio: 1;
 <script>
 
 const game = new Chess();
+const willowSound = new Audio("audio/willow.mp3");
+const cloverSound = new Audio("audio/clover.mp3");
+
+function playCloverSound() {
+    cloverSound.currentTime = 0;
+    cloverSound.play().catch(() => {});
+}
+function spawnCloverYarn() {
+    const panel = document.getElementById("cloverPanel");
+
+    panel.querySelectorAll(".cloverYarn").forEach(yarn => yarn.remove());
+
+    for (let i = 0; i < 25; i++) {
+        const yarn = document.createElement("span");
+
+        yarn.className = "cloverYarn";
+        yarn.textContent = "🧶";
+        yarn.style.position = "absolute";
+        yarn.style.top = Math.random() * 85 + "%";
+        yarn.style.fontSize = 12 + Math.random() * 16 + "px";
+        yarn.style.opacity = "0.6";
+        yarn.style.pointerEvents = "none";
+
+        panel.appendChild(yarn);
+
+        yarn.animate(
+            [
+                { left: "110%", transform: "rotate(0deg)" },
+                { left: "-10%", transform: "rotate(720deg)" }
+            ],
+            {
+                duration: 4000 + Math.random() * 8000,
+                iterations: Infinity,
+                delay: -Math.random() * 12000
+            }
+        );
+    }
+}
+function spawnWillowFish() {
+    const panel = document.getElementById("willowPanel");
+
+    panel.querySelectorAll(".willowFish").forEach(fish => fish.remove());
+
+    for (let i = 0; i < 25; i++) {
+        const fish = document.createElement("span");
+
+        fish.className = "willowFish";
+        fish.textContent = "🐟";
+        fish.style.position = "absolute";
+        fish.style.top = Math.random() * 85 + "%";
+        fish.style.fontSize = (12 + Math.random() * 16) + "px";
+        fish.style.opacity = "0.6";
+        fish.style.pointerEvents = "none";
+
+        panel.appendChild(fish);
+
+        const speed = 4000 + Math.random() * 8000;
+
+        fish.animate([
+            { left: "110%" },
+            { left: "-10%" }
+        ], {
+            duration: speed,
+            iterations: Infinity,
+            delay: -Math.random() * speed
+        });
+    }
+}
+function animateClover() {
+    const panel = document.getElementById("cloverPanel");
+
+    if (panel.getClientRects().length > 0) {
+        drawClover();
+    }
+
+    requestAnimationFrame(animateClover);
+}
+
+requestAnimationFrame(animateClover);
+function animateWillow() {
+    const panel = document.getElementById("willowPanel");
+
+    if (panel.getClientRects().length > 0) {
+        drawWillow();
+    }
+
+    requestAnimationFrame(animateWillow);
+}
+
+requestAnimationFrame(animateWillow);
+function drawClover() {
+    const canvas = document.getElementById("cloverAvatar");
+    const ctx = canvas.getContext("2d");
+
+    ctx.clearRect(0, 0, 140, 120);
+
+    // Chocolate brown ears
+    ctx.fillStyle = "#493027";
+    ctx.beginPath();
+    ctx.moveTo(30, 65);
+    ctx.lineTo(25, 15);
+    ctx.lineTo(65, 45);
+    ctx.lineTo(75, 45);
+    ctx.lineTo(115, 15);
+    ctx.lineTo(110, 65);
+    ctx.closePath();
+    ctx.fill();
+
+    // Inner ears
+    ctx.fillStyle = "#967477";
+    ctx.beginPath();
+    ctx.moveTo(32, 26);
+    ctx.lineTo(35, 53);
+    ctx.lineTo(53, 44);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(108, 26);
+    ctx.lineTo(105, 53);
+    ctx.lineTo(87, 44);
+    ctx.closePath();
+    ctx.fill();
+
+    // Cream-colored head
+    ctx.fillStyle = "#dfc5a3";
+    ctx.beginPath();
+    ctx.ellipse(70, 76, 46, 37, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Siamese chocolate face
+    const mask = ctx.createRadialGradient(
+        70, 78, 15, 70, 78, 43
+    );
+
+    mask.addColorStop(0, "#39251f");
+    mask.addColorStop(0.65, "#604033");
+    mask.addColorStop(1, "#dfc5a3");
+
+    ctx.fillStyle = mask;
+    ctx.beginPath();
+    ctx.ellipse(70, 78, 43, 34, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Blue eyes and blinking
+    const blinking = Date.now() % 3500 < 180;
+
+    for (const x of [50, 90]) {
+        if (blinking) {
+            ctx.strokeStyle = "#211713";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(x - 10, 68);
+            ctx.quadraticCurveTo(x, 74, x + 10, 68);
+            ctx.stroke();
+            continue;
+        }
+
+        ctx.fillStyle = "#82dfff";
+        ctx.beginPath();
+        ctx.ellipse(x, 68, 13, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#151515";
+        ctx.beginPath();
+        ctx.ellipse(x, 68, 7, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "white";
+        ctx.beginPath();
+        ctx.arc(x - 3, 62, 3, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // Nose
+    ctx.fillStyle = "#281b18";
+    ctx.beginPath();
+    ctx.moveTo(63, 83);
+    ctx.lineTo(77, 83);
+    ctx.lineTo(70, 90);
+    ctx.closePath();
+    ctx.fill();
+
+    // Mouth
+    ctx.strokeStyle = "#211713";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(70, 90);
+    ctx.quadraticCurveTo(63, 99, 57, 92);
+    ctx.moveTo(70, 90);
+    ctx.quadraticCurveTo(77, 99, 83, 92);
+    ctx.stroke();
+
+    // Whiskers
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.5;
+
+    for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(43, 85 + i * 5);
+        ctx.lineTo(8, 79 + i * 10);
+        ctx.moveTo(97, 85 + i * 5);
+        ctx.lineTo(132, 79 + i * 10);
+        ctx.stroke();
+    }
+}
+function drawWillow() {
+    const canvas = document.getElementById("willowAvatar");
+    const ctx = canvas.getContext("2d");
+
+    ctx.clearRect(0, 0, 140, 120);
+
+    // Grey ears
+    ctx.fillStyle = "#9298a4";
+    ctx.beginPath();
+    ctx.moveTo(30, 65);
+    ctx.lineTo(25, 20);
+    ctx.lineTo(60, 45);
+    ctx.lineTo(80, 45);
+    ctx.lineTo(115, 20);
+    ctx.lineTo(110, 65);
+    ctx.fill();
+
+    // Left inner ear
+ctx.fillStyle = "#d6a5b1";
+ctx.beginPath();
+ctx.moveTo(32, 30);
+ctx.lineTo(35, 53);
+ctx.lineTo(51, 44);
+ctx.closePath();
+ctx.fill();
+
+// Right inner ear
+ctx.beginPath();
+ctx.moveTo(108, 30);
+ctx.lineTo(105, 53);
+ctx.lineTo(89, 44);
+ctx.closePath();
+ctx.fill();
+
+    // Head
+    ctx.fillStyle = "#9298a4";
+    ctx.beginPath();
+    ctx.ellipse(70, 76, 46, 37, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Yellow eyes
+const blinking = Date.now() % 4000 < 180;
+
+for (const x of [50, 90]) {
+    if (blinking) {
+        ctx.strokeStyle = "#444444";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x - 10, 68);
+        ctx.quadraticCurveTo(x, 74, x + 10, 68);
+        ctx.stroke();
+        continue;
+    }
+        ctx.fillStyle = "#ffdb45";
+        ctx.beginPath();
+        ctx.ellipse(x, 68, 13, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Pupils
+        ctx.fillStyle = "#151515";
+        ctx.beginPath();
+        ctx.ellipse(x, 68, 6, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Eye shine
+        ctx.fillStyle = "white";
+        ctx.beginPath();
+        ctx.arc(x - 3, 62, 3, 0, Math.PI * 2);
+        ctx.fill();
+    }
+
+    // Nose
+    ctx.fillStyle = "#d99eae";
+    ctx.beginPath();
+    ctx.moveTo(63, 83);
+    ctx.lineTo(77, 83);
+    ctx.lineTo(70, 90);
+    ctx.fill();
+
+    // Mouth
+    ctx.strokeStyle = "#444444";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(70, 90);
+    ctx.quadraticCurveTo(63, 99, 57, 92);
+    ctx.moveTo(70, 90);
+    ctx.quadraticCurveTo(77, 99, 83, 92);
+    ctx.stroke();
+
+    // Whiskers
+    ctx.strokeStyle = "#eeeeee";
+    ctx.lineWidth = 1.5;
+
+    for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(43, 85 + i * 5);
+        ctx.lineTo(8, 79 + i * 10);
+        ctx.moveTo(97, 85 + i * 5);
+        ctx.lineTo(132, 79 + i * 10);
+        ctx.stroke();
+    }
+}
+function cloverReact() {
+    if (mode !== "bad") return;
+
+    const phrases = [
+        "I meant to do that.",
+        "FEED ME.",
+        "Is that piece edible?",
+        "What is chess?",
+        "I sat on the keyboard.",
+        "MEEEEEOOOOW!",
+        "Willow taught me nothing.",
+        "I am a genius.",
+        "Where is James?",
+        "hhhhhhhhhhhhhhhhhh",
+        "Give me treats.",
+        "Can I knock the king over?",
+        "I demand a nap.",
+        "ERROR: CAT ON KEYBOARD",
+        "I like turtles.",
+        "Your mouse looks delicious."
+    ];
+
+    const phrase = phrases[
+        Math.floor(Math.random() * phrases.length)
+    ];
+
+    document.getElementById("cloverDialogue").textContent = phrase;
+
+    playCloverSound();
+}
+function willowReact(quality) {
+    if (mode !== "grandmaster") return;
+
+    const reactions = {
+        good: "Ahh!",
+        ok: "Not The Best Of All.",
+        blunder: "Yummy Fish!",
+        miss: "Do You Need Food?"
+    };
+
+    document.getElementById("willowDialogue").textContent =
+        reactions[quality] || "Brr brr!";
+
+    playWillowSound();
+}
+function playWillowSound() {
+    willowSound.currentTime = 0;
+    willowSound.play().catch(() => {});
+}
 
 let mode = "two";
 let selected = null;
@@ -555,6 +987,29 @@ hideVictory();
     mode = newMode;
 
     game.reset();
+    const cloverPanel = document.getElementById("cloverPanel");
+
+if (mode === "bad") {
+    cloverPanel.style.display = "flex";
+    document.getElementById("cloverDialogue").textContent =
+        "What is chess?";
+    drawClover();
+spawnCloverYarn();
+playCloverSound();
+} else {
+    cloverPanel.style.display = "none";
+}
+    const willowPanel = document.getElementById("willowPanel");
+
+if (mode === "grandmaster") {
+    willowPanel.style.display = "flex";
+    document.getElementById("willowDialogue").textContent = "Brr brr!";
+    drawWillow();
+    spawnWillowFish();
+    playWillowSound();
+} else {
+    willowPanel.style.display = "none";
+}
 
     selected = null;
     possible = [];
@@ -1041,7 +1496,7 @@ function botMove() {
 }
 
 function finishBotMove(move) {
-
+cloverReact();
     thinking = false;
 
     if (move) {
@@ -1055,10 +1510,21 @@ function finishBotMove(move) {
 // GRANDMASTER ENGINE
 
 function stockfishMove() {
+const afterFen = game.fen();
 
+const playerMove = game.undo();
+const beforeFen = game.fen();
+
+if (playerMove) {
+    game.move(playerMove);
+}
     const token = gameToken;
 
     let finished = false;
+    let analysisStage = "before";
+let beforeScore = null;
+let afterScore = null;
+let latestScore = null;
 
     function fallback() {
 
@@ -1105,9 +1571,46 @@ function stockfishMove() {
             if (finished || token !== gameToken) return;
 
             const message = String(event.data);
+            const scoreMatch = message.match(/score (cp|mate) (-?\d+)/);
+
+if (scoreMatch && !message.includes("lowerbound") &&
+    !message.includes("upperbound")) {
+
+    let score = Number(scoreMatch[2]);
+
+    if (scoreMatch[1] === "mate") {
+        score = score > 0 ? 100000 : -100000;
+    }
+
+    latestScore = score;
+}
 
             if (message.startsWith("bestmove ")) {
+if (analysisStage === "before") {
+    beforeScore = latestScore;
+    latestScore = null;
+    analysisStage = "after";
 
+    engine.postMessage("position fen " + afterFen);
+    engine.postMessage("go movetime 1500");
+
+    return;
+}
+afterScore = latestScore;
+
+if (beforeScore !== null && afterScore !== null) {
+    const loss = Math.max(0, beforeScore + afterScore);
+
+    if (loss >= 300) {
+        willowReact("blunder");
+    } else if (loss >= 150) {
+        willowReact("miss");
+    } else if (loss >= 50) {
+        willowReact("ok");
+    } else {
+        willowReact("good");
+    }
+}
                 const uci = message.split(" ")[1];
 
                 const move = game.moves({
@@ -1134,8 +1637,8 @@ function stockfishMove() {
 
         engine.postMessage("uci");
         engine.postMessage("setoption name Skill Level value 20");
-        engine.postMessage("position fen " + game.fen());
-        engine.postMessage("go movetime 1500");
+        engine.postMessage("position fen " + beforeFen);
+engine.postMessage("go movetime 1000");
 
         engineTimeout = setTimeout(fallback, 12000);
 
